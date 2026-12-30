@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#1e7fc4">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>کتاب ساز اندروید</title>
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="top">
+  <button onclick="app.drawer(true)" aria-label="منو"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  <div class="tt"><h1 id="ttl">کتاب ساز اندروید</h1><div class="sub" id="subttl">حمید عزیزی</div></div>
+  <button onclick="app.darkUI()" aria-label="حالت شب"><svg viewBox="0 0 24 24"><path d="M21 13a8.5 8.5 0 01-10-10 8.5 8.5 0 1010 10z"/></svg></button>
+</div>
+
+<div id="page"></div>
+<div id="nav"></div>
+
+<button id="fab" aria-label="پیش نمایش زنده ی پروژه" onclick="app.fabPreview()"><svg viewBox="0 0 24 24"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg></button>
+
+<div id="drawer">
+  <div class="sc" onclick="app.drawer(false)"></div>
+  <div class="dw">
+    <div class="dhead"><b>کتاب ساز اندروید</b><small id="dver">نسخه ۶.۰.۰ — حمید عزیزی</small></div>
+    <h4>پروژه</h4>
+    <button class="mi" onclick="app.drawer(false),app.newProject()"><span data-ic="plus"></span>پروژه جدید</button>
+    <button class="mi" onclick="app.drawer(false),app.saveProjectFile()"><span data-ic="save"></span>ذخیره</button>
+    <button class="mi" onclick="app.drawer(false),app.openProjectFile()"><span data-ic="open"></span>باز کردن پروژه</button>
+    <button class="mi" onclick="app.drawer(false),app.deleteProject()"><span data-ic="trash"></span>حذف این پروژه</button>
+    <h4>کتاب</h4>
+    <button class="mi" onclick="app.drawer(false),app.coverSheet()"><span data-ic="book"></span>طراحی جلد</button>
+    <button class="mi" onclick="app.drawer(false),app.pageSheet()"><span data-ic="print"></span>صفحه آرایی و چاپ</button>
+    <button class="mi" onclick="app.drawer(false),app.skinSheet()"><span data-ic="brush"></span>پوسته</button>
+    <h4>راهنما</h4>
+    <button class="mi" onclick="app.drawer(false),app.help()"><span data-ic="help"></span>راهنمای نرم افزار</button>
+    <button class="mi" onclick="app.drawer(false),app.go('about')"><span data-ic="info"></span>درباره برنامه</button>
+  </div>
+</div>
+
+<div id="busy"><div class="spin"></div><span>در حال ساخت خروجی...</span></div>
+
+<div id="blkbar">
+  <span id="bbl">رسانه انتخاب شد</span>
+  <button class="btn sm accent" id="bbe">ویرایش</button>
+  <button class="btn sm danger" id="bbd">حذف</button>
+  <button class="btn sm" id="bbu" style="display:none">بازگردانی</button>
+  <button class="btn sm" id="bbc">بستن</button>
+</div>
+
+<div id="lock">
+  <div class="lk">
+    <div class="lk-logo"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/></svg></div>
+    <h2>کتاب ساز اندروید</h2>
+    <p>برای ورود، رمز برنامه را وارد کنید</p>
+    <input id="lkn" type="password" inputmode="numeric" maxlength="8" placeholder="رمز برنامه">
+    <button class="btn primary block" id="lkb">ورود به برنامه</button>
+    <small id="lke"></small>
+  </div>
+</div>
+
+<script src="zip.js"></script>
+<script src="template.js"></script>
+<script src="apkbuilder.js"></script>
+<script src="pdfjs.js"></script>
+  <script src="pdfworker.js"></script>
+  <script src="pako.js"></script>
+<script src="bookgen.js"></script>
+<script src="exporters.js"></script>
+<script src="app.js"></script>
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){});}</script>
+<script>
+/* آیکون های منوی کناری */
+document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('[data-ic]').forEach(function (n) { n.outerHTML = ic(n.dataset.ic, 19); });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "کتاب ساز اندروید",
+  "short_name": "کتاب ساز",
+  "description": "ساخت کتاب فارسی برای اندروید، iOS و ویندوز با خروجی EPUB، CHM، HTML و متن",
+  "lang": "fa", "dir": "rtl",
+  "start_url": "index.html", "scope": "./", "display": "standalone",
+  "orientation": "portrait", "background_color": "#eef3f8", "theme_color": "#1e7fc4",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
