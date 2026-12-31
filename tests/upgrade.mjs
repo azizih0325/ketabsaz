@@ -62,7 +62,7 @@ console.log('\n— رگرسیون: بارگذاری و ساختار —');
   ok(typeof w.app.toast === 'function' && typeof w.eval === 'function', 'سیستم پیام داخلی موجود است (بدون alert بومی)');
   ok(!!d.querySelector('#lock'), 'لایه ی قفل وجود دارد');
   ok(!d.querySelector('#lock').classList.contains('on'), 'قفل به صورت پیش فرض خاموش است');
-  ok(d.getElementById('dver').textContent.includes('۶.۱۲.۲'), 'نسخه ی ۶.۱۲.۲ در منوی کناری');
+  ok(d.getElementById('dver').textContent.includes('۶.۱۳.۰'), 'نسخه ی ۶.۱۳.۰ در منوی کناری');
 }
 
 console.log('\n— تاریخ شمسی —');
@@ -2138,10 +2138,15 @@ console.log('\n— ۶.۱۳.۰: امنیت، قفل واقعی سرفصل، ما�
   function w_eval_modules() {
     try {
       const { w } = boot();
-      return typeof w.eval('typeof app.utils.sanitizeHtml') === 'function' &&
-        w.eval("app.utils.jStr(Date.now())").length >= 8 &&
-        w.eval("app.utils.sha256('abc')") === 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
-    } catch (e) { return false; }
+      const checks = {
+        sanitize: typeof w.eval('typeof app.utils.sanitizeHtml') === 'function',
+        jstr: w.eval("app.utils.jStr(Date.now())").length >= 8,
+        sha256: w.eval("app.utils.sha256('abc')") === 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+      };
+      const passed = Object.values(checks).every(Boolean);
+      if (!passed) console.log('  [modules diag]', JSON.stringify(checks));
+      return passed;
+    } catch (e) { console.log('  [modules diag] exception:', e && e.message); return false; }
   }
   // پاک‌سازی HTML مخرب هنگام بازکردن پروژه (Import)
   {
