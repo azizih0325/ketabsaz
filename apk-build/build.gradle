@@ -1,0 +1,66 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'ir.hamidazizi.ketabsaz'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'ir.hamidazizi.ketabsaz'
+        minSdk 23
+        targetSdk 35
+        versionCode 46
+        versionName '6.13.0'
+    }
+
+    // کلید انتشار فقط از متغیرهای محیطی خوانده می‌شود؛ هیچ گذرواژه‌ای در سورس نیست.
+    // برای بیلد انتشار: RELEASE_KEYSTORE=/path/hamid-release.jks
+    //   RELEASE_KEYSTORE_PASSWORD=... RELEASE_KEY_ALIAS=bookmaker RELEASE_KEY_PASSWORD=...
+    signingConfigs {
+        release {
+            def ksPath = System.getenv('RELEASE_KEYSTORE')
+            if (ksPath) {
+                storeFile = file(ksPath)
+                storePassword = System.getenv('RELEASE_KEYSTORE_PASSWORD')
+                keyAlias = System.getenv('RELEASE_KEY_ALIAS') ?: 'bookmaker'
+                keyPassword = System.getenv('RELEASE_KEY_PASSWORD') ?: System.getenv('RELEASE_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        buildConfig = false
+    }
+
+    // چیدمان فعلی ریپو (بدون src/main) حفظ می‌شود.
+    sourceSets {
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            java.srcDirs = ['src']
+            res.srcDirs = ['res']
+            assets.srcDirs = ['assets']
+        }
+    }
+}
+
+// محتوای وب‌اپ (android-app/www) پیش از بیلد به assets/www کپی می‌شود.
+tasks.register('syncWebAssets', Copy) {
+    from new File(rootProject.projectDir, 'android-app/www')
+    into new File(projectDir, 'assets/www')
+}
+tasks.named('preBuild') {
+    dependsOn tasks.named('syncWebAssets')
+}

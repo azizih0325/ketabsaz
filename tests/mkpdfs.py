@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ساخت PDFهای آزمون برای هارنس‌های درج PDF (tests/pdf-*.mjs)
 
-خروجی‌ها در /home/user/tmp:
+خروجی‌ها در tests/tmp (نسبت به محل همین فایل):
   pdf-a.pdf, pdf-b.pdf   — برداری کوچک ۳ صفحه‌ای (بدون فونت؛ فقط مستطیل)
   pdf-big.pdf            — برداری ۲۵ صفحه‌ای
   stress-a/b.pdf         — ۱۵ صفحه عکس نویزی (~۸.۳MB) برای تست فشار
@@ -10,8 +10,9 @@
 وابستگی: pillow (فقط برای نسخه‌های عکسی)
 """
 import io, os, random, sys
+from pathlib import Path
 
-OUT = os.path.expanduser('/home/user/tmp')
+OUT = str(Path(__file__).resolve().parent / 'tmp')
 os.makedirs(OUT, exist_ok=True)
 
 # ── بخش ۱: PDFهای برداری سبک ─────────────────────────────

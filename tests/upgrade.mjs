@@ -1,11 +1,14 @@
 /* ===== تست های ارتقای نسخه ۶ — رگرسیون + قابلیت های جدید ===== */
 import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { createRequire } from 'module';
 const require_ = createRequire(import.meta.url);
 import { JSDOM } from 'jsdom';
 import crypto from 'crypto';
 
-const dir = '/home/user/android-app/www/';
+const __testDir = path.dirname(fileURLToPath(import.meta.url));
+const dir = path.join(__testDir, '..', 'android-app', 'www') + path.sep; /* مسیر نسبی به ریپو: روی هر ماشین کار می‌کند */
 let pass = 0, fail = 0;
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 function ok(cond, name) {
@@ -24,7 +27,7 @@ function boot(seed) {
   w.alert = () => { throw new Error('native alert'); };
   if (seed) Object.keys(seed).forEach(k => w.localStorage.setItem(k, seed[k]));
   if (!seed || seed['bm.tour'] === undefined) w.localStorage.setItem('bm.tour', '1');
-  for (const f of ['zip.js', 'template.js', 'apkbuilder.js', 'pdfjs.js', 'pdfworker.js', 'bookgen.js', 'exporters.js', 'app.js']) {
+  for (const f of ['zip.js', 'template.js', 'apkbuilder.js', 'pdfjs.js', 'pdfworker.js', 'persian.js', 'sha256.js', 'qr.js', 'backup-crypto.js', 'sanitize.js', 'bookgen.js', 'exporters.js', 'app.js']) {
     w.eval(fs.readFileSync(dir + f, 'utf8'));
   }
   return { dom, w, d: w.document };
@@ -41,7 +44,7 @@ function bootWithBridge(bridgeCode, seed) {
   if (seed) Object.keys(seed).forEach(k => w.localStorage.setItem(k, seed[k]));
   if (!seed || seed['bm.tour'] === undefined) w.localStorage.setItem('bm.tour', '1');
   w.eval(bridgeCode);
-  for (const f of ['zip.js', 'template.js', 'apkbuilder.js', 'pdfjs.js', 'pdfworker.js', 'bookgen.js', 'exporters.js', 'app.js']) {
+  for (const f of ['zip.js', 'template.js', 'apkbuilder.js', 'pdfjs.js', 'pdfworker.js', 'persian.js', 'sha256.js', 'qr.js', 'backup-crypto.js', 'sanitize.js', 'bookgen.js', 'exporters.js', 'app.js']) {
     w.eval(fs.readFileSync(dir + f, 'utf8'));
   }
   return { w, d: w.document };
@@ -274,7 +277,7 @@ console.log('\n— رگرسیون: خروجی ها، پیش نمایش، درب�
   w.app.fabPreview();
   ok(!!d.querySelector('#fabpv'), 'پیش نمایش زنده کار می کند');
   w.app.go('about');
-  ok(d.body.textContent.includes('نسخه 6.12.2'), 'صفحه ی درباره (از منوی کشو) نسخه ی ۶.۱۲.۲ را نشان می دهد');
+  ok(d.body.textContent.includes('نسخه 6.13.0'), 'صفحه ی درباره (از منوی کشو) نسخه ی ۶.۱۳.۰ را نشان می دهد');
 }
 
 
@@ -1298,7 +1301,7 @@ console.log('\n— ۶.۶.۰: جستجو/تور/خطا/هدف/تمرکز —');
   // باز کردن docx واقعی
   const { w } = boot();
   w.eval(fs.readFileSync(dir + 'pako.js', 'utf8'));
-  const bytes = fs.readFileSync('fixtures/mini.docx');
+  const bytes = fs.readFileSync(path.join(__testDir, 'fixtures', 'mini.docx'));
   const arr = JSON.stringify(Array.from(bytes));
   const xml = U(w, 'docxXml(Uint8Array.from(' + arr + '))');
   ok(!!xml && xml.includes('عنوان فصل'), 'docx: document.xml از zip استخراج شد (inflate)');
@@ -1705,12 +1708,12 @@ console.log('\n— سربرگ دو خطی ویرایشگر —');
 
 console.log('\n— سربرگ ویرایشگر: قانون CSS یکپارچه —');
 {
-  const css = fs.readFileSync('/home/user/android-app/www/style.css', 'utf8');
+  const css = fs.readFileSync(dir + 'style.css', 'utf8');
   ok(!css.includes('.etb-g') && !css.includes('.etb-sep'), 'قوانین قدیمی نوار ابزار حذف شدند');
   ok(!/\.etb button \{ flex: none[^}]*padding: 8px 10px/.test(css), 'پدینگ 10px قدیمی (عامل بریدن آیکون ها) حذف شد');
   ok(css.includes('padding: 0 1px; margin: 0;'), 'دکمه ها بدون پدینگ افقی و هم عرضند');
   ok(css.includes('flex: 1 1 0; width: auto; min-width: 0;'), 'دکمه ها کشسان و در دسترس از دو لبه');
-  const gen = fs.readFileSync('/home/user/android-app/www/bookgen.js', 'utf8');
+  const gen = fs.readFileSync(dir + 'bookgen.js', 'utf8');
   ok((gen.match(/@keyframes pop\{/g) || []).length === 1 && (gen.match(/@keyframes dlgPop\{/g) || []).length === 1, 'کی فریم تکراری موتور کتاب رفع شد');
 }
 
@@ -1815,7 +1818,7 @@ console.log('\n— ۶.۱۰.۰: پاکسازی داده ها و کد های یت�
   // آیکون ها و api یتیم
   ok(!src.includes('chart:') && !src.includes('shield:'), 'آیکون های یتیم chart/shield پاک شدند');
   ok(!src.includes('native: function'), 'api.native یتیم پاک شد');
-  ok(src.includes("var APP_VER = '6.12.2'"), 'نسخه ۶.۱۲.۲');
+  ok(src.includes("var APP_VER = '6.13.0'"), 'نسخه ۶.۱۳.۰');
   // کلیدهای استفاده‌شده هنوز سالم‌اند (رگرسیون پاکسازی)
   const { w, d } = boot();
   w.app.go('settings');
@@ -2113,6 +2116,76 @@ console.log('\n— ۶.۱۱.۰: سرفصل کتاب + ۲۵ قابلیت جدید 
   await sleep(60);
   const st2 = JSON.parse(w.localStorage.getItem('bookmaker.projects'));
   ok(Object.keys(st2).length === 0, 'حذف پروژه ی فعال از همین دیالوگ: پروژه ای نماند');
+}
+
+
+console.log('\n— ۶.۱۳.۰: امنیت، قفل واقعی سرفصل، ماژول‌ها و نسخه —');
+{
+  const srcApp = fs.readFileSync(dir + 'app.js', 'utf8');
+  const man = fs.readFileSync(dir + '../../apk-build/AndroidManifest.xml', 'utf8');
+  const repoRoot = path.join(__testDir, '..');
+  // یکسان‌سازی نسخه و targetSdk
+  const javaMain = fs.readFileSync(dir + '../../apk-build/src/ir/hamidazizi/ketabsaz/MainActivity.java', 'utf8');
+  ok(javaMain.includes('return "6.13.0"'), 'Bridge.version() جاوا = ۶.۱۳.۰ (یکسان با APP_VER)');
+  const sw = fs.readFileSync(dir + 'sw.js', 'utf8');
+  ok(sw.includes('bookmaker-v6.13.0') && sw.includes('persian.js') && sw.includes('sanitize.js') && sw.includes('template.js'), 'کش Service Worker نسخه ۶.۱۳.۰ و فهرست دارایی‌ها کامل است');
+  ok(/targetSdkVersion="35"/.test(man) && /minSdkVersion="23"/.test(man), 'مانیفست: targetSdk ۳۵ و minSdk ۲۳');
+  ok(man.includes('allowBackup="false"') && man.includes('usesCleartextTraffic="false"'), 'مانیفست: بدون بک‌آپ و بدون cleartext');
+  // sandbox پیش‌نمایش‌ها
+  ok((srcApp.match(/sandbox="allow-scripts allow-modals"/g) || []).length >= 2, 'هر دو iframe پیش‌نمایش sandbox دارند');
+  // ماژول‌های جدا شده بارگذاری می‌شوند و در index.html هم هستند
+  ok(w_eval_modules(), 'ماژول‌های جدا (persian/sha256/qr/backup-crypto/sanitize) سالم بارگذاری شدند');
+  function w_eval_modules() {
+    try {
+      const { w } = boot();
+      return typeof w.eval('typeof app.utils.sanitizeHtml') === 'function' &&
+        w.eval("app.utils.jStr(Date.now())").length >= 8 &&
+        w.eval("app.utils.sha256('abc')") === 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
+    } catch (e) { return false; }
+  }
+  // پاک‌سازی HTML مخرب هنگام بازکردن پروژه (Import)
+  {
+    const evil = { name: 'کتاب من', title: 'کتاب من', author: 'ن', version: '۱',
+      chapters: [{ id: 1, parent: null, title: 'فصل', html: '<p onclick="alert(1)">سلام</p><script>alert(2)</script><a href="javascript:alert(3)">پیوند</a><iframe srcdoc="<script>alert(4)<\/script>"></iframe>' }],
+      look: {}, features: {}, library: [], misc: {} };
+    const { w, d } = boot({ 'bookmaker.projects': JSON.stringify({ 'کتاب من': evil }), 'bookmaker.current': 'کتاب من' });
+    w.app.go('content');
+    const stored = d.getElementById('rich').innerHTML; /* پروژه هنگام load نرمال و پاک می‌شود */
+    ok(!/<script/i.test(stored) && !/onclick/i.test(stored) && !/javascript:/i.test(stored) && !/<iframe/i.test(stored) && stored.includes('سلام'), 'HTML واردشده پاک شد (script/handler/javascript:/iframe) و متن سالم ماند');
+  }
+  // رمزنگاری واقعی سرفصل: رفت و برگشت + نبود متن خام در خروجی کتاب
+  {
+    const { w } = boot();
+    const enc = await w.app.utils.encBackup('<p>متن کاملاً سری</p>', 'رمز-آزمون-۱۲۳۴');
+    ok(enc && enc.enc === 'AES-GCM-1' && enc.data && !enc.data.includes('سری'), 'سرفصل با AES-GCM رمزنگاری شد و متن خام در آن نیست');
+    const dec = await w.app.utils.decBackup(enc, 'رمز-آزمون-۱۲۳۴');
+    ok(dec === '<p>متن کاملاً سری</p>', 'رمزگشایی سرفصل با رمز درست، متن را برگرداند');
+    let wrongOk = false;
+    try { await w.app.utils.decBackup(enc, 'رمز اشتباه'); } catch (e) { wrongOk = true; }
+    ok(wrongOk, 'رمز اشتباه سرفصل را باز نمی‌کند');
+    const html = w.eval(`generateBookHTML({name:'t',title:'کتاب آزمون',author:'ن',version:'1',look:{},look2:{},features:{lock:true},misc:{},chapters:[{id:1,parent:null,title:'فصل سری',html:'<p>متن کاملاً سری</p>',locked:true,password:'رمز-آزمون-۱۲۳۴',enc:${JSON.stringify(enc)}}]},'final')`);
+    ok(!html.includes('متن کاملاً سری') && !html.includes('رمز-آزمون-۱۲۳۴') && html.includes('AES-GCM'), 'خروجی کتاب: نه متن خام، نه رمز؛ فقط داده رمزنگاری‌شده + رمزگشا هست');
+  }
+  // یکسان‌سازی دو سازنده APK کتاب
+  const apkJs = fs.readFileSync(dir + 'apkbuilder.js', 'utf8');
+  const apkJava = fs.readFileSync(dir + '../../apk-build/src/ir/hamidazizi/ketabsaz/ApkBuilder.java', 'utf8');
+  ok(apkJs.includes('86400000') && !apkJs.includes('u200B') && apkJs.includes("s += ' '") && apkJs.includes('Math.imul'), 'apkbuilder.js: پسوند پکیج بر مبنای روز + پدینگ با فاصله + FNV دقیق');
+  ok(apkJava.includes('0x811c9dc5') && apkJava.includes('86400000') && apkJava.includes('replaceAll'), 'ApkBuilder.java: همان FNV-1a و روز و پدینگ (یکسان با JS)');
+  // سفیدفهرست BookFileProvider
+  const prov = fs.readFileSync(dir + '../../apk-build/src/ir/hamidazizi/ketabsaz/BookFileProvider.java', 'utf8');
+  ok(prov.includes('getCanonicalPath') && prov.includes('DIRECTORY_DOWNLOADS') && prov.includes('getExternalFilesDir'), 'BookFileProvider: فقط مسیرهای مجاز برنامه');
+  // Gradle و CI و مستندات
+  ok(fs.existsSync(path.join(repoRoot, 'apk-build', 'build.gradle')) && fs.existsSync(path.join(repoRoot, 'settings.gradle')), 'پروژه Gradle وجود دارد');
+  const gradle = fs.readFileSync(path.join(repoRoot, 'apk-build', 'build.gradle'), 'utf8');
+  ok(gradle.includes('compileSdk 35') && gradle.includes('targetSdk 35') && gradle.includes('VERSION_17') && gradle.includes("versionName '6.13.0'"), 'Gradle: SDK 35 + جاوا ۱۷ + نسخه ۶.۱۳.۰');
+  ok(fs.existsSync(path.join(repoRoot, '.github', 'workflows', 'ci.yml')), 'CI گیت‌هاب وجود دارد');
+  ok(fs.existsSync(path.join(repoRoot, 'README.md')) && fs.existsSync(path.join(repoRoot, 'SECURITY.md')), 'README و SECURITY در ریشه‌اند');
+  ok(!fs.existsSync(path.join(repoRoot, 'tmp', 'build-guide.md')), 'راهنمای بیلد از tmp/ به README منتقل شد');
+  const buildSh = fs.readFileSync(path.join(repoRoot, 'apk-build', 'build.sh'), 'utf8');
+  ok(!buildSh.includes('Hamid@Book') && buildSh.includes('--version-code 46'), 'build.sh: بدون گذرواژه هاردکد و versionCode ۴۶');
+  // مسیرها در سورس تست‌ها نسبی‌اند (دیگر مسیر مطلق ماشین سازنده نیست)
+  const selfSrc = fs.readFileSync(path.join(__testDir, 'upgrade.mjs'), 'utf8');
+  ok(!selfSrc.includes('/home/' + 'user/'), 'تست‌ها مسیر نسبی دارند');
 }
 
 console.log('==============================');

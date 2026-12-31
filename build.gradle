@@ -1,0 +1,4 @@
+// کتاب ساز اندروید — بیلد اصلی با Gradle 8.9 + JDK 17 + Android SDK 35 (نسخه ۶.۱۳.۰)
+plugins {
+    id 'com.android.application' version '8.7.3' apply false
+}

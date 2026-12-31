@@ -1,11 +1,14 @@
 #!/bin/bash
-# ساخت APK بدون Gradle — فقط با ابزارهای رسمی Android SDK
+# ساخت APK بدون Gradle (fallback) — با JDK 17+ و ابزارهای Android SDK 35
+# مسیر اصلی بیلد: Gradle (به ریشه ریپو و README مراجعه کنید)
 set -e
-export PATH=/usr/lib/jvm/jdk-11/bin:$PATH
-SDK="${SDK:-$HOME/.cache/sdk/sdk/android-13}"
+for j in "$JAVA_HOME" /usr/lib/jvm/jdk-17 /usr/lib/jvm/java-21-openjdk-amd64 /usr/lib/jvm/default-java /usr/lib/jvm/jdk-11; do
+  if [ -n "$j" ] && [ -x "$j/bin/javac" ]; then export PATH="$j/bin:$PATH"; break; fi
+done
+SDK="${SDK:-$HOME/.cache/sdk/sdk/android-13}" # پوشه‌ای شامل aapt2/d8/zipalign/apksigner/android.jar نسخه ۳۵ (با متغیر SDK قابل تغییر است)
 # کلید انتشار (در صورت وجود، به جای کلید دیباگ استفاده می شود)
 RELEASE_KS="${RELEASE_KS:-$HOME/release-key/hamid-release.jks}"
-RELEASE_PASS="${RELEASE_PASS:-}"
+RELEASE_PASS="${RELEASE_PASS:-}" # گذرواژه کلید انتشار فقط از محیط (env) خوانده می‌شود؛ هرگز در سورس هاردکد نکنید
 RELEASE_ALIAS="${RELEASE_ALIAS:-bookmaker}"
 AAPT2="$SDK/aapt2"; D8="$SDK/d8"; ZIPALIGN="$SDK/zipalign"; APKSIGNER="$SDK/apksigner"
 ANDROID_JAR="$SDK/android.jar"
@@ -26,8 +29,8 @@ $AAPT2 link -o $OUT/base.apk \
   -I "$ANDROID_JAR" \
   -A assets \
   --java $OUT/gen \
-  --min-sdk-version 23 --target-sdk-version 33 \
-  --version-code 45 --version-name 6.12.2 \
+  --min-sdk-version 23 --target-sdk-version 35 \
+  --version-code 46 --version-name 6.13.0 \
   --auto-add-overlay \
   $OUT/compiled/res.zip
 
@@ -46,6 +49,7 @@ $ZIPALIGN -f -p 4 $OUT/$APP-unsigned.apk $OUT/$APP-aligned.apk
 
 echo "» ۶/۶ امضا"
 if [ -f "$RELEASE_KS" ]; then
+  if [ -z "$RELEASE_PASS" ]; then echo "✘ خطا: متغیر RELEASE_PASS تنظیم نشده است (گذرواژه کلید انتشار فقط از env خوانده می‌شود)"; exit 1; fi
   echo "» امضا با کلید انتشار: $RELEASE_KS"
   KS="$RELEASE_KS"; KSPASS="$RELEASE_PASS"; KSALIAS="$RELEASE_ALIAS"
 else

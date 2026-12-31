@@ -8,14 +8,18 @@ function generateBookHTML(p, mode) {
   var L = p.look, L2 = p.look2, F = p.features, M = p.misc || {};
 
   var chapters = (p.chapters || []).map(function (c) {
+    var encLocked = !!(c.locked && F.lock && c.enc);
     return {
       id: c.id, title: c.title, parent: c.parent || null,
-      html: c.html || '', locked: !!(c.locked && F.lock), pass: c.password || ''
+      /* در رمزنگاری واقعی، متن خام هرگز وارد فایل کتاب نمی‌شود */
+      html: encLocked ? '' : (c.html || ''),
+      locked: !!(c.locked && F.lock), pass: encLocked ? '' : (c.password || ''),
+      enc: encLocked ? c.enc : null
     };
   });
   if (mode === 'demo') {
     chapters = chapters.map(function (c, i) {
-      if (i > 2) c.html = '<div class="demo-lock">این بخش در نسخه ی دمو قفل است. برای مطالعه ی کامل، نسخه ی اصلی کتاب را تهیه کنید.</div>';
+      if (i > 2) { c.html = '<div class="demo-lock">این بخش در نسخه ی دمو قفل است. برای مطالعه ی کامل، نسخه ی اصلی کتاب را تهیه کنید.</div>'; c.enc = null; c.pass = ''; }
       return c;
     });
   }
@@ -537,7 +541,7 @@ function BOOK_RUNTIME() {
     var c = byId(id); if (!c) return;
     S.hl = hl || '';
     click();
-    if (c.locked && c.pass && !skipPass) { askPass(c); return; }
+    if (c.locked && (c.pass || c.enc) && !skipPass) { askPass(c); return; }
     S.cur = c.id; S.last = c.id; S.read[c.id] = 1; save();
     pushView({ v: 'read', id: c.id });
     var sub = kids(c.id);
@@ -616,7 +620,17 @@ function BOOK_RUNTIME() {
     document.body.appendChild(d);
     d.querySelector('#no').onclick = function () { d.remove(); };
     d.querySelector('#ok').onclick = function () {
-      if (d.querySelector('#pw').value === c.pass) { d.remove(); open(c.id, true); }
+      var v = d.querySelector('#pw').value;
+      if (c.enc) {
+        if (!(window.crypto && crypto.subtle)) { toast('این مرورگر/نسخه امکان رمزگشایی AES-GCM ندارد'); return; }
+        var u8 = function (b64) { var bin = atob(b64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
+        crypto.subtle.importKey('raw', new TextEncoder().encode(v), 'PBKDF2', false, ['deriveKey'])
+          .then(function (k) { return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: u8(c.enc.salt), iterations: 120000, hash: 'SHA-256' }, k, { name: 'AES-GCM', length: 256 }, false, ['decrypt']); })
+          .then(function (key) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: u8(c.enc.iv) }, key, u8(c.enc.data)); })
+          .then(function (buf) { c.html = new TextDecoder().decode(buf); c.locked = false; d.remove(); open(c.id, true); })
+          .catch(function () { toast('رمز عبور نادرست است'); });
+      }
+      else if (v === c.pass) { d.remove(); open(c.id, true); }
       else { toast('رمز عبور نادرست است'); }
     };
     setTimeout(function () { d.querySelector('#pw').focus(); }, 80);
@@ -1211,6 +1225,15 @@ function BOOK_RUNTIME() {
     document.addEventListener('backbutton', function () { if (!B.back()) navigator.app && navigator.app.exitApp(); }, false);
 
     home();
+    if (D.pass) { /* قفل نمایشی کل کتاب: رمز داخل فایل است و فقط جلوی بازشدن اتفاقی را می‌گیرد */
+      var gd = document.createElement('div'); gd.className = 'dlg';
+      gd.innerHTML = '<div class="bx"><h4>' + icon('lock') + 'این کتاب رمز دارد</h4><input id="gpw" type="password" placeholder="رمز کتاب را وارد کنید"><div class="bt"><button class="btn p" id="gok">ورود به کتاب</button></div></div>';
+      document.body.appendChild(gd);
+      var gtry = function () { if (gd.querySelector('#gpw').value === D.pass) gd.remove(); else toast('رمز کتاب نادرست است'); };
+      gd.querySelector('#gok').onclick = gtry;
+      gd.querySelector('#gpw').addEventListener('keydown', function (e) { if (e.key === 'Enter') gtry(); });
+      setTimeout(function () { try { gd.querySelector('#gpw').focus(); } catch (e) { } }, 100);
+    }
     var sp = document.getElementById('splash');
     if (sp) setTimeout(function () { sp.style.opacity = 0; setTimeout(function () { sp.remove(); }, 500); }, 1500);
   }

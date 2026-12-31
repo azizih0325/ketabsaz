@@ -453,7 +453,7 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String version() { return "6.4.0"; }
+        public String version() { return "6.13.0"; /* یکسان با APP_VER در app.js */ }
 
         @JavascriptInterface
         public void exitApp() { runOnUiThread(MainActivity.this::finish); }

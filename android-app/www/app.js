@@ -2,7 +2,7 @@
 var app = (function () {
   var KEY = 'bookmaker.projects', CUR = 'bookmaker.current';
   var P = null, curTab = 0, selChapter = null, uid = 1;
-  var APP_VER = '6.12.2';
+  var APP_VER = '6.13.0';
 
   /* پشتیبانی WebView قدیمی (اندروید ۶): NodeList.forEach برای همه ی کد ها */
   if (window.NodeList && !NodeList.prototype.forEach) NodeList.prototype.forEach = Array.prototype.forEach;
@@ -103,209 +103,7 @@ var app = (function () {
     return new Blob([u], { type: mime });
   }
 
-  /* ===== QR ساز کامل آفلاین (حالت بایت، UTF-8، نسخه ۱ تا ۶، خطای M، انتخاب ماسک خودکار) ===== */
-  function qrGen(text) {
-    var bytes;
-    try { bytes = new TextEncoder().encode(String(text)); } catch (e) { return null; }
-    var CAPS = [14, 26, 42, 62, 84, 106], ECCLEN = [10, 16, 26, 18, 24, 16],
-        BLOCKS = [[16], [28], [44], [32, 32], [43, 43], [27, 27, 27, 27]],
-        TOTAL = [26, 44, 70, 100, 134, 172];
-    var vi = -1;
-    for (var i = 0; i < 6; i++) { if (bytes.length <= CAPS[i]) { vi = i; break; } }
-    if (vi < 0) return null;
-    var nB = BLOCKS[vi], eccLen = ECCLEN[vi], total = TOTAL[vi], dataCap = 0;
-    nB.forEach(function (b) { dataCap += b; });
-    /* میدان متناهی GF(256) */
-    var EXP = new Uint8Array(512), LOG = new Uint8Array(256), x = 1;
-    for (var g = 0; g < 255; g++) { EXP[g] = x; LOG[x] = g; x <<= 1; if (x & 0x100) x ^= 0x11d; }
-    for (var g2 = 255; g2 < 512; g2++) EXP[g2] = EXP[g2 - 255];
-    function gmul(a, b) { return (a && b) ? EXP[LOG[a] + LOG[b]] : 0; }
-    function genPoly(n) {
-      var poly = [1];
-      for (var k = 0; k < n; k++) {
-        var np = new Array(poly.length + 1);
-        for (var j = 0; j < np.length; j++) np[j] = 0;
-        for (var j2 = 0; j2 < poly.length; j2++) {
-          np[j2] ^= gmul(poly[j2], 1);
-          np[j2 + 1] ^= gmul(poly[j2], EXP[k]);
-        }
-        poly = np;
-      }
-      return poly;
-    }
-    /* داده: مود بایت + شمارنده + بایت ها + پایان + لایه */
-    var bits = '0100';
-    var cnt = bytes.length.toString(2);
-    while (cnt.length < 8) cnt = '0' + cnt;
-    bits += cnt;
-    for (var b2 = 0; b2 < bytes.length; b2++) { var bb = bytes[b2].toString(2); while (bb.length < 8) bb = '0' + bb; bits += bb; }
-    var capBits = dataCap * 8;
-    var term = Math.min(4, capBits - bits.length);
-    for (var t = 0; t < term; t++) bits += '0';
-    while (bits.length % 8) bits += '0';
-    var dataCW = [];
-    for (var p2 = 0; p2 < bits.length; p2 += 8) dataCW.push(parseInt(bits.substr(p2, 8), 2));
-    var padB = [0xec, 0x11], pi = 0;
-    while (dataCW.length < dataCap) dataCW.push(padB[pi++ % 2]);
-    /* تقسیم به بلوک + رید-سولومون */
-    var gP = genPoly(eccLen), blocks = [], pos = 0;
-    nB.forEach(function (bn) { blocks.push(dataCW.slice(pos, pos + bn)); pos += bn; });
-    var eccs = blocks.map(function (bk) {
-      var rem = bk.slice();
-      for (var m2 = 0; m2 < bk.length; m2++) {
-        var fac = rem[m2];
-        if (fac) for (var n2 = 0; n2 < gP.length; n2++) rem[m2 + n2] ^= gmul(gP[n2], fac);
-      }
-      return rem.slice(bk.length);
-    });
-    var inter = [];
-    var maxLen = 0; blocks.forEach(function (bk) { maxLen = Math.max(maxLen, bk.length); });
-    for (var q2 = 0; q2 < maxLen; q2++) blocks.forEach(function (bk) { if (q2 < bk.length) inter.push(bk[q2]); });
-    for (var q3 = 0; q3 < eccLen; q3++) eccs.forEach(function (ec) { inter.push(ec[q3]); });
-    /* ماتریس */
-    var ver = vi + 1, size = 17 + 4 * ver, M = [], RES = [];
-    for (var r2 = 0; r2 < size; r2++) { M.push(new Uint8Array(size)); RES.push(new Uint8Array(size)); }
-    function finder(r, c) {
-      for (var dr = -1; dr <= 7; dr++) for (var dc = -1; dc <= 7; dc++) {
-        var rr = r + dr, cc = c + dc; if (rr < 0 || cc < 0 || rr >= size || cc >= size) continue;
-        var on = (dr >= 0 && dr <= 6 && (dc === 0 || dc === 6)) || (dc >= 0 && dc <= 6 && (dr === 0 || dr === 6)) || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4);
-        M[rr][cc] = on ? 1 : 0; RES[rr][cc] = 1;
-      }
-    }
-    finder(0, 0); finder(0, size - 7); finder(size - 7, 0);
-    for (var tm = 8; tm < size - 8; tm++) { M[6][tm] = (tm + 1) % 2; M[tm][6] = (tm + 1) % 2; RES[6][tm] = 1; RES[tm][6] = 1; }
-    if (ver >= 2) {
-      var ar = size - 7;
-      for (var dr2 = -2; dr2 <= 2; dr2++) for (var dc2 = -2; dc2 <= 2; dc2++) {
-        M[ar + dr2][ar + dc2] = (Math.max(Math.abs(dr2), Math.abs(dc2)) !== 1) ? 1 : 0;
-        RES[ar + dr2][ar + dc2] = 1;
-      }
-    }
-    /* نواحی اطلاعات قالب رزرو شوند */
-    for (var fr = 0; fr <= 8; fr++) { RES[fr][8] = 1; RES[8][fr] = 1; }
-    for (var fr2 = 1; fr2 <= 8; fr2++) { RES[8][size - fr2] = 1; RES[size - fr2][8] = 1; }
-    M[size - 8][8] = 1; /* ماژول تیرک */
-    /* زیگزاگ */
-    var dirUp = true, cwI = 0;
-    for (var col = size - 1; col > 0; col -= 2) {
-      if (col === 6) col--;
-      for (var st = 0; st < size; st++) {
-        var row = dirUp ? size - 1 - st : st;
-        for (var cso = 0; cso < 2; cso++) {
-          var cc2 = col - cso;
-          if (M[row][cc2] || RES[row][cc2]) continue;
-          var bit = 0;
-          if (cwI < inter.length * 8) bit = (inter[cwI >> 3] >> (7 - (cwI & 7))) & 1;
-          cwI++;
-          M[row][cc2] = bit ? 2 : 3; /* موقت: مقدار + قابل ماسک */
-        }
-      }
-      dirUp = !dirUp;
-    }
-    /* ماسک و قالب */
-    function maskFn(k, r, c) {
-      switch (k) {
-        case 0: return (r + c) % 2 === 0;
-        case 1: return r % 2 === 0;
-        case 2: return c % 3 === 0;
-        case 3: return (r + c) % 3 === 0;
-        case 4: return ((r >> 1) + Math.floor(c / 3)) % 2 === 0;
-        case 5: return (r * c) % 2 + (r * c) % 3 === 0;
-        case 6: return ((r * c) % 2 + (r * c) % 3) % 2 === 0;
-        default: return ((r * c) % 3 + (r + c) % 2) % 2 === 0;
-      }
-    }
-    function bch15(d5) {
-      var v = d5 << 10;
-      for (var b3 = 14; b3 >= 10; b3--) { if (v & (1 << b3)) v ^= 0x537 << (b3 - 10); }
-      return ((d5 << 10) | v) ^ 0x5412;
-    }
-    function placeFmt(k) {
-      var f = bch15(k); /* سطح M = ۰۰ */
-      for (var i2 = 0; i2 < 15; i2++) {
-        var bitv = (f >> i2) & 1 ? 1 : 0;
-        if (i2 < 6) M[i2][8] = bitv;                 /* ستون ۸، سطر های ۰..۵ */
-        else if (i2 === 6) M[7][8] = bitv;           /* ستون ۸، سطر ۷ */
-        else if (i2 === 7) M[8][8] = bitv;           /* مرکز */
-        else if (i2 === 8) M[8][7] = bitv;           /* ردیف ۸، ستون ۷ */
-        else M[8][14 - i2] = bitv;                   /* ردیف ۸، ستون های ۶..۰ */
-        if (i2 < 8) M[8][size - 1 - i2] = bitv;      /* ردیف ۸، سمت چپ پایین */
-        else M[size - 15 + i2][8] = bitv;            /* ستون ۸، سمت پایین */
-      }
-    }
-    /* باید ناحیه قالب از ماسک مستثنا باشد: جایگذاری ماسک فقط روی ۲/۳ */
-    function applyMask(k) {
-      for (var r3 = 0; r3 < size; r3++) for (var c3 = 0; c3 < size; c3++) {
-        var v = M[r3][c3];
-        if (v === 2 || v === 3) {
-          var mv = maskFn(k, r3, c3);
-          var bit2 = v === 2 ? 1 : 0;
-          M[r3][c3] = (mv ? 1 - bit2 : bit2);
-        }
-      }
-    }
-    function penalty() {
-      var pen = 0, dark = 0;
-      for (var r4 = 0; r4 < size; r4++) for (var c4 = 0; c4 < size; c4++) if (M[r4][c4] === 1) dark++;
-      /* ردیف/ستون های پشت سر هم */
-      for (var r5 = 0; r5 < size; r5++) {
-        var run = 1;
-        for (var c5 = 1; c5 < size; c5++) {
-          if (M[r5][c5] === M[r5][c5 - 1]) { run++; if (run === 5) pen += 3; else if (run > 5) pen += 1; }
-          else run = 1;
-        }
-      }
-      for (var c6 = 0; c6 < size; c6++) {
-        var run2 = 1;
-        for (var r6 = 1; r6 < size; r6++) {
-          if (M[r6][c6] === M[r6 - 1][c6]) { run2++; if (run2 === 5) pen += 3; else if (run2 > 5) pen += 1; }
-          else run2 = 1;
-        }
-      }
-      /* بلوک های ۲×۲ یکسان */
-      for (var r7 = 0; r7 < size - 1; r7++) for (var c7 = 0; c7 < size - 1; c7++) {
-        var v0 = M[r7][c7];
-        if (M[r7][c7 + 1] === v0 && M[r7 + 1][c7] === v0 && M[r7 + 1][c7 + 1] === v0) pen += 3;
-      }
-      /* الگوهای شبیه یابنده (قاعده ی ۳) */
-      var P1 = [1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0], P2 = [0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1];
-      function seqAt(r, c, dr, dc, seq) {
-        for (var z = 0; z < 11; z++) { var vr = r + dr * z, vc = c + dc * z; if (vr < 0 || vc < 0 || vr >= size || vc >= size) return false; if ((M[vr][vc] === 1 ? 1 : 0) !== seq[z]) return false; }
-        return true;
-      }
-      for (var r8 = 0; r8 < size; r8++) for (var c8 = 0; c8 < size; c8++) {
-        if (seqAt(r8, c8, 0, 1, P1) || seqAt(r8, c8, 0, 1, P2)) pen += 40;
-        if (seqAt(r8, c8, 1, 0, P1) || seqAt(r8, c8, 1, 0, P2)) pen += 40;
-      }
-      /* نسبت تیرکی (قاعده ی ۴) */
-      var ratio = Math.abs(dark * 100 / (size * size) - 50) / 5;
-      pen += Math.floor(ratio) * 10;
-      return pen;
-    }
-    var RAW = M.map(function (row) { return Uint8Array.from(row); });
-    var bestK = 0, bestP = Infinity;
-    for (var k2 = 0; k2 < 8; k2++) {
-      M = RAW.map(function (row) { return Uint8Array.from(row); });
-      applyMask(k2); placeFmt(k2);
-      var pp = penalty();
-      if (pp < bestP) { bestP = pp; bestK = k2; }
-    }
-    M = RAW.map(function (row) { return Uint8Array.from(row); });
-    applyMask(bestK); placeFmt(bestK);
-    return { size: size, get: function (r, c) { return M[r][c] === 1; } };
-  }
-  function qrPng(text, scale) {
-    var qr = qrGen(text);
-    if (!qr) return null;
-    var sc = scale || 8, q = 4, w = (qr.size + q * 2) * sc;
-    var cv = document.createElement('canvas'); cv.width = w; cv.height = w;
-    var c = cv.getContext('2d');
-    c.fillStyle = '#fff'; c.fillRect(0, 0, w, w);
-    c.fillStyle = '#000';
-    for (var r = 0; r < qr.size; r++) for (var col = 0; col < qr.size; col++)
-      if (qr.get(r, col)) c.fillRect((col + q) * sc, (r + q) * sc, sc, sc);
-    return cv.toDataURL('image/png');
-  }
+/* ماژول جدا شد: qr.js (پیش از app.js بارگذاری می‌شود) */
 
   /* ===== صفحه آرایی و چاپ ===== */
   var PAGE_SIZES = [['a4', 'A4', 210, 297], ['a5', 'A5', 148, 210], ['b5', 'B5', 176, 250], ['raghel', 'قطع رقعی', 170, 240], ['viziri', 'قطع وزیری', 165, 235], ['rahli', 'قطع رحلی', 225, 320], ['custom', 'اندازه ی سفارشی', 0, 0]];
@@ -528,7 +326,8 @@ var app = (function () {
       if (!String(c.title || '').trim()) items.push({ sev: 'err', msg: 'سرفصلی بدون عنوان وجود دارد', ch: c.id });
       var t = document.createElement('div'); t.innerHTML = c.html || '';
       var words = (t.textContent || '').trim();
-      if (!words) { empty++; items.push({ sev: 'warn', msg: 'سرفصل «' + (c.title || 'بی نام') + '» خالی است', ch: c.id }); }
+      if (c.enc) { items.push({ sev: 'warn', msg: 'سرفصل «' + (c.title || 'بی نام') + '» رمزنگاری واقعی شده است؛ متن آن فقط در خروجی کتاب (APK/HTML تکی/PWA) باز می‌شود', ch: c.id }); }
+      else if (!words) { empty++; items.push({ sev: 'warn', msg: 'سرفصل «' + (c.title || 'بی نام') + '» خالی است', ch: c.id }); }
       t.querySelectorAll('img:not([alt]), img[alt=""]').forEach(function () { noAlt++; });
       bigKb += Math.round((c.html || '').length * 0.75 / 1024);
       t.querySelectorAll('.bk-quiz').forEach(function (q) { if (!q.getAttribute('data-a') && q.getAttribute('data-a') !== '0') items.push({ sev: 'err', msg: 'آزمونی بدون پاسخ در «' + (c.title || '') + '»', ch: c.id }); });
@@ -689,30 +488,8 @@ var app = (function () {
     } catch (e) { SQLB = null; return false; }                              /* در خطا: همان localStorage */
   }
 
-  /* رمزگذاری آفلاین پشتیبان (AES-GCM + PBKDF2) */
-  function wcrypto() { return !!(window.crypto && crypto.subtle && crypto.subtle.importKey); }
-  function b64U8(u) { var s = ''; for (var i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
-  function uB64(s) { var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
-  function encBackup(json, pass) {
-    var salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), te = new TextEncoder();
-    return crypto.subtle.importKey('raw', te.encode(pass), 'PBKDF2', false, ['deriveKey']).then(function (k) {
-      return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: salt, iterations: 120000, hash: 'SHA-256' }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
-    }).then(function (key) {
-      return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, te.encode(json));
-    }).then(function (buf) {
-      return { app: 'bookmaker', enc: 'AES-GCM-1', salt: b64U8(salt), iv: b64U8(iv), data: b64U8(new Uint8Array(buf)) };
-    });
-  }
-  function decBackup(obj, pass) {
-    var salt = uB64(obj.salt), iv = uB64(obj.iv), data = uB64(obj.data), te = new TextEncoder();
-    return crypto.subtle.importKey('raw', te.encode(pass), 'PBKDF2', false, ['deriveKey']).then(function (k) {
-      return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: salt, iterations: 120000, hash: 'SHA-256' }, k, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
-    }).then(function (key) {
-      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv }, key, data);
-    }).then(function (buf) {
-      return new TextDecoder().decode(buf);
-    });
-  }
+/* ماژول جدا شد: backup-crypto.js (پیش از app.js بارگذاری می‌شود) */
+
   function storeDel(k) { try { localStorage.removeItem(k); } catch (e) { } }
   /* ---------- تنظیمات برنامه (پیش فرض ها) ---------- */
   function pref(k, d) {
@@ -727,117 +504,9 @@ var app = (function () {
     else cb();
   }
 
-  /* ---------- نرمال سازی متن فارسی برای جستجو ---------- */
-  var NMAP = {
-    'ي': 'ی', 'ك': 'ک', 'إ': 'ا', 'أ': 'ا', 'ٱ': 'ا', 'ة': 'ه', 'ؤ': 'و', 'ئ': 'ی', 'ٔ': '',
-    'ً': '', 'ٌ': '', 'ٍ': '', 'َ': '', 'ُ': '', 'ِ': '', 'ّ': '', 'ْ': '', 'ـ': '', '\u200c': ' ',
-    '۰': '0', '۱': '1', '۲': '2', '۳': '3', '۴': '4', '۵': '5', '۶': '6', '۷': '7', '۸': '8', '۹': '9',
-    '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9'
-  };
-  function norm(s) {
-    s = String(s == null ? '' : s).toLowerCase();
-    var o = '';
-    for (var i = 0; i < s.length; i++) {
-      var c = s[i];
-      o += (c in NMAP) ? NMAP[c] : c;
-    }
-    return o.replace(/\s+/g, ' ').trim();
-  }
+/* ماژول جدا شد: persian.js (پیش از app.js بارگذاری می‌شود) */
 
-  /* ---------- تاریخ شمسی ---------- */
-  var JBREAKS = [-61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181, 1210, 1635, 2060, 2097, 2192, 2262, 2324, 2394, 2456, 3178];
-  function _div(a, b) { return ~~(a / b); }
-  function _mod(a, b) { return a - ~~(a / b) * b; }
-  function _jalCal(jy) {
-    var bl = JBREAKS.length, gy = jy + 621, leapJ = -14, jp = JBREAKS[0], jm, jump, leap, leapG, march, n, i;
-    for (i = 1; i < bl; i += 1) { jm = JBREAKS[i]; jump = jm - jp; if (jy < jm) break; leapJ = leapJ + _div(jump, 33) * 8 + _div(_mod(jump, 33), 4); jp = jm; }
-    n = jy - jp;
-    leapJ = leapJ + _div(n, 33) * 8 + _div(_mod(n, 33) + 3, 4);
-    if (_mod(jump, 33) === 4 && jump - n === 4) leapJ += 1;
-    leapG = _div(gy, 4) - _div((_div(gy, 100) + 1) * 3, 4) - 150;
-    march = 20 + leapJ - leapG;
-    if (jump - n < 6) n = n - jump + _div(jump + 4, 33) * 33;
-    leap = _mod(_mod(n + 1, 33) - 1, 4);
-    if (leap === -1) leap = 4;
-    return { leap: leap, gy: gy, march: march };
-  }
-  function _g2d(gy, gm, gd) {
-    var d = _div((gy + _div(gm - 8, 6) + 100100) * 1461, 4) + _div(153 * _mod(gm + 9, 12) + 2, 5) + gd - 34840408;
-    return d - _div(_div(gy + 100100 + _div(gm - 8, 6), 100) * 3, 4) + 752;
-  }
-  function _d2j(jdn) {
-    var gy = _d2g(jdn).gy, jy = gy - 621, r = _jalCal(jy), jdn1f = _g2d(gy, 3, r.march), k, jm, jd;
-    k = jdn - jdn1f;
-    if (k >= 0) {
-      if (k <= 185) { jm = 1 + _div(k, 31); jd = _mod(k, 31) + 1; return { jy: jy, jm: jm, jd: jd }; }
-      else k -= 186;
-    } else { jy -= 1; k += 179; if (r.leap === 1) k += 1; }
-    jm = 7 + _div(k, 30); jd = _mod(k, 30) + 1;
-    return { jy: jy, jm: jm, jd: jd };
-  }
-  function _d2g(jdn) {
-    var j = 4 * jdn + 139361631;
-    j = j + _div(_div(4 * jdn + 183187720, 146097) * 3, 4) * 4 - 3908;
-    var i = _div(_mod(j, 1461), 4) * 5 + 308;
-    return {
-      gd: _div(_mod(i, 153), 5) + 1,
-      gm: _mod(_div(i, 153), 12) + 1,
-      gy: _div(j, 1461) - 100100 + _div(8 - _mod(_div(i, 153), 12) + 1, 6)
-    };
-  }
-  function faNum(n) { return String(n).replace(/\d/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'[+d]; }); }
-  function jDate(ts) {
-    var d = new Date(ts);
-    return _d2j(_g2d(d.getFullYear(), d.getMonth() + 1, d.getDate()));
-  }
-  function jStr(ts) { var j = jDate(ts); return faNum(j.jy + '/' + (j.jm < 10 ? '0' : '') + j.jm + '/' + (j.jd < 10 ? '0' : '') + j.jd); }
-  function jStrFull(ts) {
-    var d = new Date(ts), hh = d.getHours(), mm = d.getMinutes();
-    return jStr(ts) + ' — ' + faNum((hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm);
-  }
-  function jFileDate(ts) { var j = jDate(ts); return j.jy + '_' + (j.jm < 10 ? '0' : '') + j.jm + '_' + (j.jd < 10 ? '0' : '') + j.jd; }
-
-  /* ---------- درهم سازی SHA-256 برای رمز برنامه ---------- */
-  var K256 = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
-    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
-    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
-  function sha256(str) {
-    var s = unescape(encodeURIComponent(String(str))), l = s.length, words = [], i, j;
-    for (i = 0; i < l; i++) words[i >> 2] = (words[i >> 2] || 0) | (s.charCodeAt(i) << (24 - (i % 4) * 8));
-    words[l >> 2] = (words[l >> 2] || 0) | (0x80 << (24 - (l % 4) * 8));
-    var nb = (((l + 8) >> 6) + 1) << 4;
-    for (i = 0; i < nb; i++) words[i] = words[i] | 0;
-    words[nb - 1] = l * 8;
-    var H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
-    function rotr(x, n) { return ((x >>> n) | (x << (32 - n))) >>> 0; }
-    for (i = 0; i < nb; i += 16) {
-      var w = words.slice(i, i + 16), a = H.slice(), t1, t2;
-      for (j = 0; j < 64; j++) {
-        if (j >= 16) {
-          var s0 = rotr(w[j - 15], 7) ^ rotr(w[j - 15], 18) ^ (w[j - 15] >>> 3);
-          var s1 = rotr(w[j - 2], 17) ^ rotr(w[j - 2], 19) ^ (w[j - 2] >>> 10);
-          w[j] = (w[j - 16] + s0 + w[j - 7] + s1) | 0;
-        }
-        var S1 = rotr(a[4], 6) ^ rotr(a[4], 11) ^ rotr(a[4], 25);
-        var ch = ((a[4] & a[5]) ^ (~a[4] & a[6])) >>> 0;
-        t1 = (a[7] + S1 + ch + (K256[j] >>> 0) + (w[j] >>> 0)) | 0;
-        var S0 = rotr(a[0], 2) ^ rotr(a[0], 13) ^ rotr(a[0], 22);
-        var maj = ((a[0] & a[1]) ^ (a[0] & a[2]) ^ (a[1] & a[2])) >>> 0;
-        t2 = (S0 + maj) | 0;
-        a[7] = a[6]; a[6] = a[5]; a[5] = a[4]; a[4] = (a[3] + t1) | 0;
-        a[3] = a[2]; a[2] = a[1]; a[1] = a[0]; a[0] = (t1 + t2) | 0;
-      }
-      for (j = 0; j < 8; j++) H[j] = (H[j] + a[j]) | 0;
-    }
-    var out = '';
-    for (i = 0; i < 8; i++) { out += ('00000000' + ((H[i] >>> 0).toString(16))).slice(-8); }
-    return out;
-  }
+/* ماژول جدا شد: sha256.js (پیش از app.js بارگذاری می‌شود) */
 
   function blank(name) {
     return {
@@ -872,6 +541,7 @@ var app = (function () {
     p.library = Array.isArray(p.library) ? p.library : [];
     p.products = p.products || '';
     p.chapters = Array.isArray(p.chapters) ? p.chapters : [];
+    p.chapters.forEach(function (c) { if (c.enc) { c.html = ''; } else if (c.html) { c.html = sanitizeHtml(c.html); } }); /* پاک‌سازی HTML واردشده هنگام Import/بازکردن پروژه */
     if (!p.created) p.created = Date.now();
     if (!p.updated) p.updated = Date.now();
     p.fonts = Array.isArray(p.fonts) ? p.fonts : [];
@@ -1426,8 +1096,10 @@ var app = (function () {
       if (cl) cl.onclick = function () { fq.value = ''; cl.style.display = 'none'; drawChapters(); };
     }
     var r = document.getElementById('rich'), c = chap(selChapter);
-    r.innerHTML = c ? c.html : '';
-    if (wrapMedia(r) > 0 && c) c.html = r.innerHTML;
+    var encLocked = !!(c && c.enc);
+    r.contentEditable = encLocked ? 'false' : 'true';
+    r.innerHTML = encLocked ? '<p class="hint">🔒 این سرفصل با رمزنگاری واقعی (AES-GCM) قفل شده است. برای ویرایش دوباره، رمز سرفصل را وارد کنید (دکمه قفل سرفصل).</p>' : (c ? c.html : '');
+    if (!encLocked && wrapMedia(r) > 0 && c) c.html = r.innerHTML;
     function words() {
       var t = r.innerText || r.textContent || '';
       var n = (t.match(/[^\s]+/g) || []).length;
@@ -1440,6 +1112,7 @@ var app = (function () {
     }
     words();
     r.oninput = function () {
+      if (encLocked) return;
       storeSet('bm.editing', P.name);
       var c = ensureChapter();
       c.html = r.innerHTML; save();
@@ -1686,11 +1359,11 @@ var app = (function () {
     var c = chap(selChapter);
     if (c) return c;
     if (P.chapters.length) { selChapter = P.chapters[0].id; return P.chapters[0]; }
-    var nc = { id: uid++, parent: null, title: 'فصل ۱', html: '<p></p>', locked: false, password: '' };
+    var nc = { id: uid++, parent: null, title: 'فصل ۱', html: '<p></p>', locked: false, password: '', enc: null };
     P.chapters.push(nc); selChapter = nc.id;
     return nc;
   }
-  function sync() { var c = ensureChapter(); c.html = document.getElementById('rich').innerHTML; save(); }
+  function sync() { var c = ensureChapter(); if (c.enc) return; /* سرفصل رمزنگاری‌شده از ویرایشگر لمس نمی‌شود */ c.html = document.getElementById('rich').innerHTML; save(); }
   function insHTML(h) { var ub = snapChap(); document.getElementById('rich').focus(); document.execCommand('insertHTML', false, h); sync(); pushHtmlUndo(ub); }
 
   /* ===== واردات: Markdown ===== */
@@ -1854,9 +1527,9 @@ var app = (function () {
       fld('قفل خودکار پس از', '<select id="autolock">' + [['0', 'هرگز'], ['1', '۱ دقیقه'], ['5', '۵ دقیقه'], ['15', '۱۵ دقیقه'], ['60', '۱ ساعت']].map(function (o) {
         return '<option value="' + o[0] + '"' + (pref('autolock', '0') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
       }).join('') + '</select>', 'اگر برنامه به پس زمینه رود و بیش از این مدت برگردد، رمز پرسیده می شود (نیازمند PIN فعال)') +
-      fld('رمز ورود کل کتاب (خروجی)', '<input data-misc="globalPass" value="' + esc(M.globalPass) + '">', 'خالی = بدون رمز') +
+      fld('قفل نمایشی کل کتاب (خروجی)', '<input data-misc="globalPass" value="' + esc(M.globalPass) + '">', 'خالی = بدون قفل. توجه: این قفل نمایشی است؛ رمز داخل فایل کتاب دیده می‌شود و فقط جلوی بازشدن اتفاقی را می‌گیرد. برای حفاظت واقعی از «رمزنگاری واقعی سرفصل» یا پشتیبان رمزدار AES-GCM استفاده کنید.') +
       chk('تایید هنگام خروج از کتاب', 'data-miscc="exitConfirm"', M.exitConfirm) +
-      '<p class="hint">رمز PIN فقط به صورت درهم (SHA-256) ذخیره می شود و هرگز جایی ارسال نمی گردد.</p>');
+      '<p class="hint">رمز PIN فقط به صورت درهم (SHA-256) ذخیره می شود و هرگز جایی ارسال نمی گردد؛ اما PIN کوتاه (۴ تا ۸ رقم) و بدون نمک است و فقط قفل محلیِ بازدارنده محسوب می شود — در برابر دسترسی فیزیکی به داده های گوشی حفاظت جدی نیست. برای داده های حساس از پشتیبان رمزدار AES-GCM استفاده کنید.</p>');
 
     var gData = setGrp('backup', 'داده ها و پشتیبان',
       '<button class="btn primary block" onclick="app.backupAll()">' + ic('backup', 16) + ' پشتیبان گیری</button>' +
@@ -1905,7 +1578,7 @@ var app = (function () {
     ['search', 'جستجو در متن کتاب'], ['copy', 'امکان کپی کردن متن'], ['night', 'حالت مطالعه ی شب'],
     ['bookmark', 'نشان گذاری مطالب'], ['share', 'اشتراک گذاری مطلب'], ['zoom', 'بزرگنمایی صفحه'],
     ['fontBtn', 'تغییر اندازه ی قلم'], ['clickSound', 'صدای کلیک'], ['offline', 'اجرای کاملاً آفلاین'],
-    ['responsive', 'واکنش گرا در همه ی اندازه ها'], ['lock', 'رمز گذاری روی سرفصل ها'], ['media', 'تصویر و فیلم و موزیک در کتابچه'],
+    ['responsive', 'واکنش گرا در همه ی اندازه ها'], ['lock', 'قفل سرفصل‌ها (نمایشی یا رمزنگاری واقعی)'], ['media', 'تصویر و فیلم و موزیک در کتابچه'],
     ['userNotes', 'نوشتن یادداشت توسط خواننده'],
     ['marks', 'هایلایت رنگی و یادداشت روی متن'],
     ['flip', 'ورق زدن صفحه ای کتاب'],
@@ -2064,7 +1737,7 @@ var app = (function () {
       '<li>ویرایشگر متن با تصویر، فیلم و موزیک</li>' +
       '<li>ساخت خروجی APK نصب شدنی روی گوشی</li>' +
       '<li>خروجی EPUB، CHM، HTML، PWA و متن</li>' +
-      '<li>رمزگذاری سرفصل ها و مدیریت آسان مطالب</li>' +
+      '<li>قفل نمایشی یا رمزنگاری واقعی (AES-GCM) سرفصل‌ها</li>' +
       '</ul>' +
       '<div class="card" style="text-align:right"><h3>تشخیص خودکار</h3>' + diagHTML() + '</div>' +
       '<p class="muted" style="font-size:11.5px">نسخه ' + APP_VER + '</p></div>';
@@ -2187,7 +1860,7 @@ var app = (function () {
         var sel = chap(selChapter);
         /* حداکثر دو سطح: اگر خودِ انتخابی زیرفصل است، زیرفصل تازه خواهر/برادرش می شود */
         var parent = sub ? (sel && sel.parent != null ? sel.parent : (sel ? sel.id : null)) : null;
-        var c = { id: uid++, parent: parent, title: t, html: '<p></p>', locked: false, password: '' };
+        var c = { id: uid++, parent: parent, title: t, html: '<p></p>', locked: false, password: '', enc: null };
         P.chapters.push(c); selChapter = c.id;
         if (parent) openNodes[parent] = true;        /* والد به صورت خودکار باز شود */
         save(); curTab === tabIndex('content') ? w2() : go('content'); toast('سرفصل افزوده شد');
@@ -2224,10 +1897,39 @@ var app = (function () {
     },
     lockChapter: function () {
       var c = chap(selChapter); if (!c) return;
-      if (c.locked) { c.locked = false; c.password = ''; save(); w2(); toast('رمز برداشته شد'); return; }
-      ask('رمز عبور این سرفصل', '1234', function (p) {
-        c.locked = true; c.password = p; save(); w2(); toast('سرفصل رمزگذاری شد');
-      }, 'هنگام باز کردن این سرفصل در کتاب، رمز پرسیده می شود.');
+      if (c.locked && c.enc) {
+        ask('قفل سرفصل رمزنگاری‌شده', '', function (p) {
+          if (!wcrypto()) { alertBox('رمزگشایی ممکن نیست', 'این نسخه ی اندروید WebCrypto ندارد؛ این پروژه را روی نسخه ی جدیدتر باز کنید.'); return; }
+          busy(true, 'در حال رمزگشایی سرفصل...');
+          decBackup(c.enc, p).then(function (plain) {
+            c.html = plain; c.enc = null; c.locked = false; c.password = '';
+            save(true); busy(false); w2(); toast('قفل واقعی برداشته شد؛ سرفصل رمزگشایی شد');
+          }).catch(function () { busy(false); toast('رمز سرفصل نادرست است'); });
+        }, 'برای ویرایش دوباره، رمز همین سرفصل را وارد کنید. متن سرفصل در فایل پروژه به‌صورت رمزنگاری‌شده ذخیره شده است.');
+        return;
+      }
+      if (c.locked) { c.locked = false; c.password = ''; c.enc = null; save(); w2(); toast('قفل نمایشی سرفصل برداشته شد'); return; }
+      dialog('قفل سرفصل',
+        '<p class="hint">نوع قفل را انتخاب کنید:<br><b>رمزنگاری واقعی (پیشنهادی):</b> متن سرفصل با AES-GCM و رمز شما رمزنگاری می‌شود و رمز در هیچ فایلی ذخیره نمی‌شود. فقط در خروجی کتاب (APK/HTML تکی/PWA/iOS/Windows) باز می‌شود و در EPUB/DOCX/متن خالی می‌ماند. برای ویرایش دوباره باید همین رمز را وارد کنید.<br><b>قفل نمایشی:</b> فقط هنگام باز کردن سرفصل در کتاب رمز پرسیده می‌شود؛ اما رمز و متن داخل فایل کتاب قابل مشاهده‌اند و با مشاهده‌ی سورس کتاب دور زده می‌شود. با همه‌ی خروجی‌ها سازگار است.</p>' +
+        '<div class="fwrap"><label><input type="radio" name="lockmode" value="real" checked> رمزنگاری واقعی (پیشنهادی)</label><br><label><input type="radio" name="lockmode" value="visual"> قفل نمایشی (سازگار با همه خروجی‌ها)</label>' +
+        '<input id="chappw" type="password" placeholder="رمز این سرفصل (حداقل ۴ نویسه)"><small class="ferr" id="chappwerr"></small></div>', [
+        { t: 'انصراف' },
+        { t: 'اعمال قفل', cls: 'primary', fn: function (mk) {
+            var inp = mk.querySelector('#chappw'), pw = (inp.value || '').trim(), er = mk.querySelector('#chappwerr');
+            var modeEl = mk.querySelector('input[name="lockmode"]:checked'), mode = modeEl ? modeEl.value : 'real';
+            if (pw.length < 4) { er.textContent = 'رمز باید دست‌کم ۴ نویسه باشد'; inp.classList.add('shake'); setTimeout(function () { inp.classList.remove('shake'); }, 400); return false; }
+            if (mode === 'real') {
+              if (!wcrypto()) { er.textContent = 'در این نسخه WebCrypto در دسترس نیست؛ قفل نمایشی انتخاب کنید.'; return false; }
+              busy(true, 'در حال رمزنگاری سرفصل...');
+              encBackup(c.html || '', pw).then(function (enc) {
+                c.enc = enc; c.html = ''; c.password = ''; c.locked = true;
+                save(true); busy(false); w2(); toast('سرفصل با رمزنگاری واقعی قفل شد');
+              }).catch(function () { busy(false); alertBox('خطا در رمزنگاری', 'رمزنگاری این سرفصل انجام نشد.'); });
+            } else {
+              c.enc = null; c.locked = true; c.password = pw; save(); w2(); toast('قفل نمایشی سرفصل اعمال شد');
+            }
+          } }
+      ]);
     },
     clearFmt: function () { cmd('removeFormat'); },
     /* اعمال قالب کامل آماده؛ stay=view یعنی در همان تب پیش نمایش تازه شود */
@@ -2687,7 +2389,7 @@ var app = (function () {
         busy(false);
         sheet('پیش نمایش چاپی — ' + faNum(r.pages) + ' صفحه',
           '<p class="hint" style="margin-top:0">فهرست مطالب و شماره صفحات خودکار ساخته شده اند. برای PDF، «چاپ / ذخیره PDF» را بزنید و چاپگر «Save as PDF» را انتخاب کنید.</p>' +
-          '<iframe id="prv_fr" style="width:100%;height:64vh;border:1px solid var(--line);border-radius:10px;background:#fff"></iframe>');
+          '<iframe id="prv_fr" sandbox="allow-scripts allow-modals" style="width:100%;height:64vh;border:1px solid var(--line);border-radius:10px;background:#fff"></iframe>');
         var fr = document.getElementById('prv_fr');
         if (fr) fr.srcdoc = r.html;
       }, 60);
@@ -2867,7 +2569,7 @@ var app = (function () {
           try {
             var xml = docxXml(new Uint8Array(buf));
             if (!xml) throw new Error('docx-empty');
-            var html = docxToHtml(xml);
+            var html = sanitizeHtml(docxToHtml(xml)); /* پاک‌سازی هنگام Import */
             if (!html) throw new Error('empty');
             var ch = { id: uid++, parent: null, title: 'وارد‌شده از Word', html: html };
             P.chapters.push(ch); selChapter = ch.id; save(true);
@@ -2885,7 +2587,7 @@ var app = (function () {
         try {
           var txt = new TextDecoder().decode(dataURLtoU8(d));
           if (!txt.trim()) { toast('فایل خالی است'); return; }
-          var html = mdToHtml(txt);
+          var html = sanitizeHtml(mdToHtml(txt)); /* پاک‌سازی هنگام Import */
           var ch = { id: uid++, parent: null, title: 'وارد‌شده از Markdown', html: html };
           P.chapters.push(ch); selChapter = ch.id; save(true);
           go('content'); w2();
@@ -3341,7 +3043,7 @@ var app = (function () {
     fabPreview: function () {
       flush();
       var m = sheet('پیش نمایش زنده ی پروژه',
-        '<div class="phone big"><div class="screen"><iframe id="fabpv"></iframe></div></div>' +
+        '<div class="phone big"><div class="screen"><iframe id="fabpv" sandbox="allow-scripts allow-modals"></iframe></div></div>' +
         '<button class="btn primary block" style="margin-top:12px" onclick="app.fabRefresh()">به روزرسانی پیش نمایش</button>');
       m.querySelector('#fabpv').srcdoc = generateBookHTML(P, 'final');
     },
@@ -3351,6 +3053,11 @@ var app = (function () {
       if (f) { f.srcdoc = generateBookHTML(P, 'final'); toast('پیش نمایش به روز شد'); }
     },
     exportOne: function (k) {
+      var hasEnc = (P.chapters || []).some(function (c) { return !!c.enc; });
+      if (hasEnc && ['epub', 'chm', 'html', 'text', 'docx'].indexOf(k) > -1) {
+        alertBox('سرفصل رمزنگاری‌شده در این خروجی خوانده نمی‌شود', 'در پروژه سرفصل‌هایی با رمزنگاری واقعی (AES-GCM) هست. این سرفصل‌ها فقط در خروجی کتاب (APK/HTML تکی/PWA/iOS/Windows) باز می‌شوند و در EPUB/CHM/HTML چندصفحه‌ای/متن/DOCX خالی می‌مانند. برای این خروجی‌ها اول قفل سرفصل را بردارید، یا خروجی کتاب بسازید.');
+        return;
+      }
       validateSheet(function () {
         busy(true, 'در حال ساخت خروجی...');
         setTimeout(function () {
@@ -3405,7 +3112,7 @@ var app = (function () {
     utils: {
       norm: norm, jDate: jDate, jStr: jStr, jStrFull: jStrFull, jFileDate: jFileDate, encBackup: encBackup, decBackup: decBackup, mdToHtml: mdToHtml, docxXml: docxXml, docxToHtml: docxToHtml,
       qrGen: qrGen, qrPng: qrPng, buildPrintDoc: buildPrintDoc, validateBook: validateBook, pageDims: pageDims, paginateContent: paginateContent, pdfIntoEditor: pdfIntoEditor,
-      sha256: sha256, faNum: faNum,
+      sha256: sha256, faNum: faNum, sanitizeHtml: sanitizeHtml,
       backupFName: function (kind, name) {
         var d = jFileDate(Date.now());
         if (kind === 'all') return 'backup_' + d + '.json';
@@ -3465,12 +3172,12 @@ var app = (function () {
         '<div class="gsec">🎨 تب ظاهر</div>' +
         '<p class="hint">۱۲ قالب آماده ی کامل (رنگ ها + قلم + گردی گوشه + انیمیشن ورود + چیدمان منو) با یک لمس اعمال می شوند؛ سپس هر جزء جداگانه قابل تغییر است: رنگ زمینه ی منو، نوار عنوان، صفحه و متن، فونت و اندازه و گردی، انیمیشن ورود (۱۰ حالت)، صفحه ی خوش آمدگویی و تصویر زمینه. برای دیدن نتیجه، دکمه ی شناور پیش نمایش (چپ پایین) را بزنید.</p>' +
         '<div class="gsec">✏️ تب محتوا — سرفصل ها</div>' +
-        '<p class="hint">با «+ سرفصل» بخش تازه بسازید؛ با «+ زیرفصل» یا دکمه ی ➕ روی هر ردیف، زیرفصل تو در تو و بی نهایت اضافه کنید. کلیک روی سرفصل دارای فرزند، شاخه را باز و بسته می کند. جابه جایی با ▲▼ فقط بین هم سطح ها است و زیرمجموعه ها همراه می مانند. با 🔒 روی سرفصل رمز بگذارید. باکس بالای درخت، سرفصل ها را فوری فیلتر می کند.</p>' +
+        '<p class="hint">با «+ سرفصل» بخش تازه بسازید؛ با «+ زیرفصل» یا دکمه ی ➕ روی هر ردیف، زیرفصل تو در تو و بی نهایت اضافه کنید. کلیک روی سرفصل دارای فرزند، شاخه را باز و بسته می کند. جابه جایی با ▲▼ فقط بین هم سطح ها است و زیرمجموعه ها همراه می مانند. با 🔒 روی سرفصل قفل بگذارید (قفل نمایشی، یا رمزنگاری واقعی AES-GCM که در آن رمز و متن خام در فایل نیست و برای ویرایش دوباره رمز لازم است). باکس بالای درخت، سرفصل ها را فوری فیلتر می کند.</p>' +
         '<div class="gsec">✏️ تب محتوا — ویرایشگر</div>' +
         '<p class="hint">ابزارها در دو ردیف کامل نمایش داده می شوند: ردیف بالا قالب بندی متن (درشت، کج، زیرخط، قلم بزرگ و کوچک، راست/وسط/چپ چین، فهرست، رنگ متن) و ردیف پایین رسانه و ابزارها (تصویر، فیلم، موزیک، PDF، فایل، پیوند، کتاب الکترونیکی، پاک کردن قالب، پاک کردن کل محتوا، راهنما). نام هر شکل با لمس یا نگه داشتن انگشت روی آن، در نوار زیر ابزارها نوشته می شود.</p>' +
         '<p class="hint">حذف و ویرایش دستی: روی هر عکس، فیلم، صدا، بلوک PDF یا پیوست داخل متن بزنید تا با قاب انتخاب شود؛ سپس «ویرایش» (عرض و تراز تصویر و فیلم، تکرار و پخش خودکار صدا، عنوان PDF و پیوست) یا «حذف» را لمس کنید — فقط همان رسانه حذف می شود و با «بازگردانی» برمی گردد. فایل PDF به صورت تمام صفحه های تصویری داخل متن قرار می گیرد. شمارنده ی کلمات و زمان مطالعه پایین ویرایشگر است و ذخیره خودکار انجام می شود.</p>' +
         '<div class="gsec">⭐ تب امکانات</div>' +
-        '<p class="hint">قابلیت های کتاب خروجی را روشن یا خاموش کنید: جستجو با هایلایت کلمه، کپی متن، حالت شب، نشان گذاری، اشتراک گذاری، بزرگنمایی، تغییر قلم، صدای کلیک، اجرای آفلاین، رمز سرفصل ها و رسانه ها.</p>' +
+        '<p class="hint">قابلیت های کتاب خروجی را روشن یا خاموش کنید: جستجو با هایلایت کلمه، کپی متن، حالت شب، نشان گذاری، اشتراک گذاری، بزرگنمایی، تغییر قلم، صدای کلیک، اجرای آفلاین، قفل سرفصل‌ها (نمایشی یا رمزنگاری واقعی) و رسانه ها.</p>' +
         '<div class="gsec">📦 تب خروجی</div>' +
         '<p class="hint">ساخت فایل APK نصب شدنی (کامپایل و امضای واقعی روی همین گوشی + نصب مستقیم)، EPUB 3 برای کتابخوان ها، CHM ویندوز، HTML چندصفحه ای، PWA، متن ساده، بسته ی iOS و ویندوز و «ساخت همه در یک فایل». خروجی ها در پوشه ی Download ذخیره و فهرست آخرین آن ها نمایش داده می شود.</p>' +
         '<div class="gsec">⚙️ تب تنظیمات</div>' +

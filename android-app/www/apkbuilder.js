@@ -6,7 +6,6 @@ var APKMAKER = (function () {
 
   var PKG_PH = 'ir.learnniko.bkXXXXXXXX';
   var LBL_PH = 'کتابXXXXXXXXXXXXXXXXXXXX';   /* ۲۴ کاراکتر */
-  var ZWSP = '\u200B';
 
   function b64d(s) {
     var bin = atob(s), u = new Uint8Array(bin.length);
@@ -62,14 +61,20 @@ var APKMAKER = (function () {
     return data;
   }
   function pad(s, n) {
+    /* یکسان با ApkBuilder.java: برش و پدینگ با فاصله تا طول ثابت */
     s = String(s || 'کتاب').replace(/\s+/g, ' ').trim();
     if (s.length > n) s = s.substring(0, n);
-    while (s.length < n) s += ZWSP;
+    while (s.length < n) s += ' ';
     return s;
   }
   function hash8(s) {
-    var h = 2166136261;
-    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = (h * 16777619) >>> 0; }
+    /* یکسان با ApkBuilder.java: FNV-1a سی‌ودوبیتی دقیق (Math.imul = سرریز int در جاوا) */
+    var h = 0x811c9dc5;
+    for (var i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul ? Math.imul(h, 16777619) : (h * 16777619);
+      h = h >>> 0;
+    }
     return ('0000000' + h.toString(16)).slice(-8);
   }
 
@@ -114,7 +119,7 @@ var APKMAKER = (function () {
   /* ---------- ساخت APK ---------- */
   function build(bookHtml, title, iconU8) {
     var tpl = readZip(b64d(APKTPL.apk));
-    var pkg = 'ir.learnniko.bk' + hash8(title + '|' + Date.now());
+    var pkg = 'ir.learnniko.bk' + hash8(title + '|' + Math.floor(Date.now() / 86400000)); /* یکسان با جاوا: بر مبنای روز */
     var files = tpl.map(function (f) {
       var data = new Uint8Array(f.data);   /* کپی */
       if (f.name === 'AndroidManifest.xml') {

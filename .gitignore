@@ -1,0 +1,27 @@
+# خروجی‌های بیلد
+.gradle/
+build/
+apk-build/build/
+apk-build/assets/www/
+local.properties
+*.apk
+!apk-build/assets/template/base.apk
+*.aab
+
+# وابستگی‌ها و تست‌ها
+node_modules/
+tests/node_modules/
+tests/package-lock.json
+tests/tmp/
+tests/نمونه-کتاب-خروجی.html
+
+# کلیدها — فایل‌های کلید جدید هرگز کامیت نشوند (فایل‌های قدیمیِ ردیابی‌شده باید جداگانه از تاریخچه حذف و تعویض شوند؛ SECURITY.md را ببینید)
+keys/
+*.jks
+*.keystore
+
+# متفرقه
+.DS_Store
+.idea/
+*.iml
+tmp/*.pdf

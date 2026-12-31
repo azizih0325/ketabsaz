@@ -197,17 +197,18 @@ public class ApkBuilder {
         return MessageDigest.getInstance("SHA-256").digest(d);
     }
 
+    /** یکسان با apkbuilder.js: FNV-1a سی‌ودوبیتی (سرریز int در جاوا = Math.imul در JS) */
     private static String hash8(String s) {
-        long h = 1125899906842597L;
-        for (int i = 0; i < s.length(); i++) h = 31 * h + s.charAt(i);
-        String x = Long.toHexString(Math.abs(h));
+        int h = 0x811c9dc5;
+        for (int i = 0; i < s.length(); i++) { h ^= s.charAt(i); h *= 16777619; }
+        String x = Integer.toHexString(h);
         while (x.length() < 8) x = "0" + x;
         return x.substring(0, 8);
     }
 
     private static String pad(String s, int len) {
         if (s == null) s = "کتاب";
-        s = s.replace("\n", " ").trim();
+        s = s.replaceAll("\\s+", " ").trim(); /* یکسان با apkbuilder.js */
         if (s.length() > len) s = s.substring(0, len);
         StringBuilder b = new StringBuilder(s);
         while (b.length() < len) b.append(' ');

@@ -1,11 +1,11 @@
-import fs from 'fs'; import {JSDOM} from 'jsdom';
-const dir='/home/user/android-app/www/';
+import fs from 'fs'; import path from 'path'; import {fileURLToPath} from 'url'; import {JSDOM} from 'jsdom';
+const dir=path.join(path.dirname(fileURLToPath(import.meta.url)),'..','android-app','www')+path.sep;
 const dom=new JSDOM(fs.readFileSync(dir+'index.html','utf8'),{runScripts:'outside-only',url:'https://localhost/'});
 const w=dom.window; Object.defineProperty(w,'crypto',{value:globalThis.crypto,configurable:true});
 w.TextEncoder=TextEncoder; w.TextDecoder=TextDecoder; w.Blob=Blob;
 w.prompt=()=>{throw new Error('native prompt')}; w.confirm=()=>{throw new Error('native confirm')}; w.alert=()=>{throw new Error('native alert')};
 const errs=[];
-for (const f of ['zip.js','template.js','apkbuilder.js','bookgen.js','exporters.js','app.js']) {
+for (const f of ['zip.js','template.js','apkbuilder.js','pdfjs.js','pdfworker.js','persian.js','sha256.js','qr.js','backup-crypto.js','sanitize.js','bookgen.js','exporters.js','app.js']) {
   try { w.eval(fs.readFileSync(dir+f,'utf8')); } catch(e){ errs.push(f+': '+e.message); }
 }
 console.log('خطای بارگذاری:', errs.length?errs:'ندارد');
