@@ -78,6 +78,59 @@ var APKMAKER = (function () {
     return ('0000000' + h.toString(16)).slice(-8);
   }
 
+  /* ---------- پچ versionCode در AndroidManifest باینری ---------- */
+  function manifestVcOffset(data) {
+    var dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    function u16(o) { return dv.getUint16(o, true); }
+    function u32(o) { return dv.getUint32(o, true); }
+    function u8var(p) { return (data[p] & 0x80) ? [((data[p] & 0x7f) << 8) | data[p + 1], p + 2] : [data[p], p + 1]; }
+    var strings = [], vcIdx = -1, off = 8;
+    if (data.length < 8) return -1;
+    while (off + 8 <= data.length) {
+      var type = u16(off), size = u32(off + 4);
+      if (size < 8 || off + size > data.length) break;
+      if (type === 1) {
+        var count = u32(off + 8), flags = u32(off + 16), stringsStart = u32(off + 20);
+        var utf8 = (flags & 0x100) !== 0, base = off + stringsStart;
+        for (var i = 0; i < count; i++) {
+          var p = base + u32(off + 28 + i * 4), str = '';
+          if (utf8) {
+            var r2 = u8var(u8var(p)[1]);
+            str = new TextDecoder('utf-8').decode(data.subarray(r2[1], r2[1] + r2[0]));
+          } else {
+            var len = u16(p); p += 2;
+            if (len & 0x8000) { len = ((len & 0x7fff) << 16) | u16(p); p += 2; }
+            for (var j = 0; j < len; j++) str += String.fromCharCode(u16(p + j * 2));
+          }
+          strings.push(str);
+          if (str === 'versionCode') vcIdx = i;
+        }
+      } else if (type === 0x0102 && vcIdx > -1) {
+        if (strings[u32(off + 20)] === 'manifest') {
+          var attrStart = u16(off + 24), attrSize = u16(off + 26), attrCount = u16(off + 28);
+          var aBase = off + 16 + attrStart;
+          for (var a = 0; a < attrCount; a++) {
+            var ao = aBase + a * attrSize;
+            if (ao + 20 > data.length) break;
+            if (u32(ao + 4) === vcIdx) return ao + 16;
+          }
+        }
+      }
+      off += size;
+    }
+    return -1;
+  }
+  function patchVersionCode(data, vc) {
+    var loc = manifestVcOffset(data);
+    if (loc < 0) return false;
+    new DataView(data.buffer, data.byteOffset, data.byteLength).setUint32(loc, vc >>> 0, true);
+    return true;
+  }
+  function findVersionCode(data) {
+    var loc = manifestVcOffset(data);
+    return loc < 0 ? -1 : new DataView(data.buffer, data.byteOffset, data.byteLength).getUint32(loc, true);
+  }
+
   /* ---------- DER / PKCS#7 ---------- */
   function der(tag, content) {
     var len = content.length, head;
@@ -117,15 +170,19 @@ var APKMAKER = (function () {
   }
 
   /* ---------- ساخت APK ---------- */
-  function build(bookHtml, title, iconU8) {
+  function build(bookHtml, title, iconU8, opts) {
     if (!APKTPL || !APKTPL.key || !APKTPL.cert) return Promise.reject(new Error('کلید امضای قالب کتاب در این نسخه وجود ندارد (بیلد بدون تزریق Secret ساخته شده است)'));
     var tpl = readZip(b64d(APKTPL.apk));
-    var pkg = 'ir.learnniko.bk' + hash8(title + '|' + Math.floor(Date.now() / 86400000)); /* یکسان با جاوا: بر مبنای روز */
+    opts = opts || {};
+    var suffix = /^[0-9a-f]{8}$/.test(opts.pkgSuffix || '') ? opts.pkgSuffix : hash8(title || 'book'); /* پکیج ثابت پروژه (یکسان با جاوا) */
+    var pkg = 'ir.learnniko.bk' + suffix;
+    var vc = parseInt(opts.versionCode, 10) >= 1 ? parseInt(opts.versionCode, 10) : 1;
     var files = tpl.map(function (f) {
       var data = new Uint8Array(f.data);   /* کپی */
       if (f.name === 'AndroidManifest.xml') {
         data = replaceU16(data, PKG_PH, pkg);
         data = replaceU16(data, LBL_PH, pad(title, LBL_PH.length));
+        if (!patchVersionCode(data, vc)) throw new Error('قالب APK از تنظیم نسخه کتاب پشتیبانی نمی‌کند');
       } else if (f.name === 'assets/book.html') {
         data = u8(bookHtml);
       } else if (iconU8 && /^res\/mipmap.*ic_launcher\.png$/.test(f.name)) {
@@ -164,11 +221,18 @@ var APKMAKER = (function () {
                 { name: 'META-INF/CERT.SF', data: sfU8 },
                 { name: 'META-INF/CERT.RSA', data: p7 }
               ].concat(files);
-              return { blob: makeZip(out), pkg: pkg };
+              return { blob: makeZip(out), pkg: pkg, versionCode: vc };
             });
         });
     });
   }
 
-  return { build: build };
+  return {
+    build: build,
+    _test: {
+      patchVersionCode: patchVersionCode, findVersionCode: findVersionCode,
+      readZip: readZip, hash8: hash8,
+      hasTemplate: function () { return !!(APKTPL && APKTPL.key && APKTPL.cert && APKTPL.apk); }
+    }
+  };
 })();

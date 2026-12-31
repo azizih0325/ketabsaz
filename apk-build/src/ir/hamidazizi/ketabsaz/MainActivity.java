@@ -308,11 +308,11 @@ public class MainActivity extends Activity {
 
         /** کامپایل و امضای APK کتاب از داده ی تکه‌ای شده — بدون محدودیت حجم */
         @JavascriptInterface
-        public String buildApkXfer(String title, String iconB64, String fileName) {
+        public String buildApkXfer(String title, String iconB64, String fileName, String pkgSuffix, int versionCode) {
             if (xferFailed) { xfer.setLength(0); return "ERR: کمبود حافظه برای این حجم"; }
             String b64 = xfer.toString();
             xfer.setLength(0);
-            return buildApk(b64, title, iconB64, fileName);
+            return buildApk(b64, title, iconB64, fileName, pkgSuffix, versionCode);
         }
 
         /** چاپ/ذخیره ی PDF از سند چاپی تکه‌ای شده — بدون محدودیت حجم */
@@ -371,22 +371,23 @@ public class MainActivity extends Activity {
 
         /** کامپایل و امضای APK کتاب — خروجی: JSON */
         @JavascriptInterface
-        public String buildApk(String htmlB64, String title, String iconB64, String fileName) {
+        public String buildApk(String htmlB64, String title, String iconB64, String fileName, String pkgSuffix, int versionCode) {
             try {
                 byte[] html = Base64.decode(htmlB64, Base64.DEFAULT);
                 byte[] icon = (iconB64 != null && iconB64.length() > 0) ? Base64.decode(iconB64, Base64.DEFAULT) : null;
+                int bookVc = versionCode >= 1 ? versionCode : 1;
                 File dir = new File(getExternalFilesDir(null), "apk");
                 if (!dir.exists()) dir.mkdirs();
                 File out = new File(dir, fileName == null || fileName.length() == 0 ? "book.apk" : fileName);
                 ApkBuilder.Result r = ApkBuilder.build(
                         getAssets().open("template/base.apk"), html, icon, title,
-                        getAssets().open("template/key.p12"), "bookmaker", "bookkey", out);
+                        getAssets().open("template/key.p12"), "bookmaker", "bookkey", pkgSuffix, bookVc, out);
                 // یک نسخه هم در پوشه ی Download کاربر
                 try {
                     byte[] apk = readAll(new java.io.FileInputStream(out));
                     saveToDownloads(out.getName(), apk);
                 } catch (Exception ignore) { }
-                return "{\"path\":\"" + r.path.replace("\\", "/") + "\",\"pkg\":\"" + r.pkg + "\",\"size\":" + r.size + "}";
+                return "{\"path\":\"" + r.path.replace("\\", "/") + "\",\"pkg\":\"" + r.pkg + "\",\"size\":" + r.size + ",\"versionCode\":" + r.versionCode + "}";
             } catch (Throwable e) {
                 return "{\"error\":\"" + String.valueOf(e.getMessage()).replace('"', ' ') + "\"}";
             }
@@ -453,7 +454,7 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String version() { return "6.13.1"; /* یکسان با APP_VER در app.js */ }
+        public String version() { return "6.14.0"; /* یکسان با APP_VER در app.js */ }
 
         @JavascriptInterface
         public void exitApp() { runOnUiThread(MainActivity.this::finish); }

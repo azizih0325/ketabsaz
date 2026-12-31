@@ -39,6 +39,7 @@ public class ApkBuilder {
         public String path;
         public long size;
         public String pkg;
+        public int versionCode;
     }
 
     /**
@@ -49,12 +50,15 @@ public class ApkBuilder {
      * @param keystore     فایل PKCS#12 کلید امضا
      * @param ksPass       رمز فایل کلید
      * @param alias        نام مستعار کلید
+     * @param pkgSuffix    پسوند ثابت ۸ حرفی پکیج کتاب (از پروژه؛ ثابت می‌ماند تا آپدیت ممکن شود)
+     * @param bookVersionCode کد نسخه ی کتاب خروجی (برای هر آپدیت بزرگ‌تر از قبلی)
      * @param out          فایل خروجی APK
      */
     public static Result build(InputStream templateApk, byte[] bookHtml, byte[] iconPng, String title,
-                               InputStream keystore, String ksPass, String alias, File out) throws Exception {
+                               InputStream keystore, String ksPass, String alias, String pkgSuffix, int bookVersionCode, File out) throws Exception {
 
-        String pkgSuffix = hash8(title + "|" + System.currentTimeMillis() / 86400000L);
+        if (pkgSuffix == null || !pkgSuffix.matches("[0-9a-f]{8}")) pkgSuffix = hash8(title == null ? "book" : title);
+        int newVersionCode = bookVersionCode >= 1 ? bookVersionCode : 1;
         String newPkg = "ir.learnniko.bk" + pkgSuffix;
         String newLabel = pad(title, LBL_PLACEHOLDER.length());
 
@@ -75,6 +79,7 @@ public class ApkBuilder {
             if (name.equals("AndroidManifest.xml")) {
                 data = replaceUtf16(data, PKG_PLACEHOLDER, newPkg);
                 data = replaceUtf16(data, LBL_PLACEHOLDER, newLabel);
+                patchVersionCode(data, newVersionCode);
             } else if (name.equals("assets/book.html")) {
                 data = bookHtml;
             } else if (iconPng != null && name.startsWith("res/mipmap") && name.endsWith("ic_launcher.png")) {
@@ -140,6 +145,7 @@ public class ApkBuilder {
         r.path = out.getAbsolutePath();
         r.size = out.length();
         r.pkg = newPkg;
+        r.versionCode = newVersionCode;
         return r;
     }
 
@@ -213,6 +219,76 @@ public class ApkBuilder {
         StringBuilder b = new StringBuilder(s);
         while (b.length() < len) b.append(' ');
         return b.toString();
+    }
+
+
+    /* ---------- پچ versionCode در AndroidManifest باینری ---------- */
+
+    private static int u16le(byte[] d, int o) {
+        return (d[o] & 0xFF) | ((d[o + 1] & 0xFF) << 8);
+    }
+
+    private static long u32le(byte[] d, int o) {
+        return (d[o] & 0xFFL) | ((d[o + 1] & 0xFFL) << 8) | ((d[o + 2] & 0xFFL) << 16) | ((d[o + 3] & 0xFFL) << 24);
+    }
+
+    private static int[] utf8Var(byte[] d, int p) {
+        if ((d[p] & 0x80) != 0) return new int[]{((d[p] & 0x7F) << 8) | (d[p + 1] & 0xFF), p + 2};
+        return new int[]{d[p] & 0xFF, p + 1};
+    }
+
+    private static void patchVersionCode(byte[] data, int vc) throws Exception {
+        int vcIdx = -1;
+        List<String> strings = new ArrayList<String>();
+        int off = 8;
+        while (off + 8 <= data.length) {
+            int type = u16le(data, off);
+            long sizeL = u32le(data, off + 4);
+            if (sizeL < 8 || off + sizeL > data.length) break;
+            int size = (int) sizeL;
+            if (type == 0x0001) {
+                long countL = u32le(data, off + 8);
+                long flags = u32le(data, off + 16);
+                long stringsStart = u32le(data, off + 20);
+                boolean utf8 = (flags & 0x100) != 0;
+                int sbase = off + (int) stringsStart;
+                for (int i = 0; i < countL; i++) {
+                    int p = sbase + (int) u32le(data, off + 28 + i * 4);
+                    String str;
+                    if (utf8) {
+                        int[] r = utf8Var(data, utf8Var(data, p)[1]);
+                        str = new String(data, r[1], r[0], "UTF-8");
+                    } else {
+                        int len = u16le(data, p); p += 2;
+                        if ((len & 0x8000) != 0) { len = ((len & 0x7FFF) << 16) | u16le(data, p); p += 2; }
+                        str = new String(data, p, len * 2, "UTF-16LE");
+                    }
+                    strings.add(str);
+                    if ("versionCode".equals(str)) vcIdx = i;
+                }
+            } else if (type == 0x0102 && vcIdx > -1) {
+                long nameIdxL = u32le(data, off + 20);
+                String elName = nameIdxL < strings.size() ? strings.get((int) nameIdxL) : "";
+                if ("manifest".equals(elName)) {
+                    int attrStart = u16le(data, off + 24), attrSize = u16le(data, off + 26), attrCount = u16le(data, off + 28);
+                    int aBase = off + 16 + attrStart;
+                    for (int a = 0; a < attrCount; a++) {
+                        int ao = aBase + a * attrSize;
+                        if (ao + 20 > data.length) break;
+                        if (u32le(data, ao + 4) == vcIdx) {
+                            int vo = ao + 16;
+                            data[vo] = (byte) vc;
+                            data[vo + 1] = (byte) (vc >> 8);
+                            data[vo + 2] = (byte) (vc >> 16);
+                            data[vo + 3] = (byte) (vc >> 24);
+                            return;
+                        }
+                    }
+                }
+            }
+            off += size;
+        }
+        throw new Exception("قالب APK از تنظیم نسخه کتاب پشتیبانی نمی‌کند");
     }
 
     /** جایگزینی رشته ی UTF-16LE با طول یکسان داخل AndroidManifest باینری */

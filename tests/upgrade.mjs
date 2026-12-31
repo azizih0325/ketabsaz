@@ -62,7 +62,7 @@ console.log('\n— رگرسیون: بارگذاری و ساختار —');
   ok(typeof w.app.toast === 'function' && typeof w.eval === 'function', 'سیستم پیام داخلی موجود است (بدون alert بومی)');
   ok(!!d.querySelector('#lock'), 'لایه ی قفل وجود دارد');
   ok(!d.querySelector('#lock').classList.contains('on'), 'قفل به صورت پیش فرض خاموش است');
-  ok(d.getElementById('dver').textContent.includes('۶.۱۳.۱'), 'نسخه ی ۶.۱۳.۱ در منوی کناری');
+  ok(d.getElementById('dver').textContent.includes('۶.۱۴.۰'), 'نسخه ی ۶.۱۴.۰ در منوی کناری');
 }
 
 console.log('\n— تاریخ شمسی —');
@@ -277,7 +277,7 @@ console.log('\n— رگرسیون: خروجی ها، پیش نمایش، درب�
   w.app.fabPreview();
   ok(!!d.querySelector('#fabpv'), 'پیش نمایش زنده کار می کند');
   w.app.go('about');
-  ok(d.body.textContent.includes('نسخه 6.13.1'), 'صفحه ی درباره (از منوی کشو) نسخه ی ۶.۱۳.۱ را نشان می دهد');
+  ok(d.body.textContent.includes('نسخه 6.14.0'), 'صفحه ی درباره (از منوی کشو) نسخه ی ۶.۱۴.۰ را نشان می دهد');
 }
 
 
@@ -1818,7 +1818,7 @@ console.log('\n— ۶.۱۰.۰: پاکسازی داده ها و کد های یت�
   // آیکون ها و api یتیم
   ok(!src.includes('chart:') && !src.includes('shield:'), 'آیکون های یتیم chart/shield پاک شدند');
   ok(!src.includes('native: function'), 'api.native یتیم پاک شد');
-  ok(src.includes("var APP_VER = '6.13.1'"), 'نسخه ۶.۱۳.۱');
+  ok(src.includes("var APP_VER = '6.14.0'"), 'نسخه ۶.۱۴.۰');
   // کلیدهای استفاده‌شده هنوز سالم‌اند (رگرسیون پاکسازی)
   const { w, d } = boot();
   w.app.go('settings');
@@ -2126,9 +2126,9 @@ console.log('\n— ۶.۱۳.۰: امنیت، قفل واقعی سرفصل، ما�
   const repoRoot = path.join(__testDir, '..');
   // یکسان‌سازی نسخه و targetSdk
   const javaMain = fs.readFileSync(dir + '../../apk-build/src/ir/hamidazizi/ketabsaz/MainActivity.java', 'utf8');
-  ok(javaMain.includes('return "6.13.1"'), 'Bridge.version() جاوا = ۶.۱۳.۱ (یکسان با APP_VER)');
+  ok(javaMain.includes('return "6.14.0"'), 'Bridge.version() جاوا = ۶.۱۴.۰ (یکسان با APP_VER)');
   const sw = fs.readFileSync(dir + 'sw.js', 'utf8');
-  ok(sw.includes('bookmaker-v6.13.1') && sw.includes('persian.js') && sw.includes('sanitize.js') && sw.includes('template.js'), 'کش Service Worker نسخه ۶.۱۳.۱ و فهرست دارایی‌ها کامل است');
+  ok(sw.includes('bookmaker-v6.14.0') && sw.includes('persian.js') && sw.includes('sanitize.js') && sw.includes('template.js'), 'کش Service Worker نسخه ۶.۱۴.۰ و فهرست دارایی‌ها کامل است');
   ok(/targetSdkVersion="35"/.test(man) && /minSdkVersion="23"/.test(man), 'مانیفست: targetSdk ۳۵ و minSdk ۲۳');
   ok(man.includes('allowBackup="false"') && man.includes('usesCleartextTraffic="false"'), 'مانیفست: بدون بک‌آپ و بدون cleartext');
   // sandbox پیش‌نمایش‌ها
@@ -2174,20 +2174,88 @@ console.log('\n— ۶.۱۳.۰: امنیت، قفل واقعی سرفصل، ما�
   // یکسان‌سازی دو سازنده APK کتاب
   const apkJs = fs.readFileSync(dir + 'apkbuilder.js', 'utf8');
   const apkJava = fs.readFileSync(dir + '../../apk-build/src/ir/hamidazizi/ketabsaz/ApkBuilder.java', 'utf8');
-  ok(apkJs.includes('86400000') && !apkJs.includes('u200B') && apkJs.includes("s += ' '") && apkJs.includes('Math.imul'), 'apkbuilder.js: پسوند پکیج بر مبنای روز + پدینگ با فاصله + FNV دقیق');
-  ok(apkJava.includes('0x811c9dc5') && apkJava.includes('86400000') && apkJava.includes('replaceAll'), 'ApkBuilder.java: همان FNV-1a و روز و پدینگ (یکسان با JS)');
+  ok(apkJs.includes('patchVersionCode') && apkJs.includes('pkgSuffix') && !apkJs.includes('86400000') && !apkJs.includes('u200B') && apkJs.includes("s += ' '") && apkJs.includes('Math.imul'), 'apkbuilder.js: پکیج ثابت پروژه + پچ versionCode + پدینگ با فاصله + FNV دقیق');
+  ok(apkJava.includes('0x811c9dc5') && apkJava.includes('patchVersionCode') && apkJava.includes('pkgSuffix') && !apkJava.includes('86400000') && apkJava.includes('replaceAll'), 'ApkBuilder.java: همان پکیج ثابت و پچ versionCode (یکسان با JS)');
+  // واردات کامل DOCX: جدول، عکس و قالب‌بندی اجرا (فایل مصنوعی در حافظه)
+  {
+    const { w } = boot();
+    w.eval(fs.readFileSync(dir + 'pako.js', 'utf8'));
+    const docXml = '<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r" xmlns:a="urn:a"><w:body>' +
+      '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>عنوان فصل آزمایشی</w:t></w:r></w:p>' +
+      '<w:p><w:r><w:t>متن ساده و </w:t></w:r><w:r><w:rPr><w:b/><w:i/></w:rPr><w:t>پررنگ کج</w:t></w:r></w:p>' +
+      '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>خانه یک</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>خانه دو</w:t></w:r></w:p></w:tc></w:tr></w:tbl>' +
+      '<w:p><w:r><w:drawing><a:blip r:embed="rId5"/></w:drawing></w:r></w:p></w:body></w:document>';
+    const relsDocx = '<Relationships><Relationship Id="rId5" Type="image" Target="media/image1.png"/></Relationships>';
+    const blob = w.eval(`makeZip([
+      { name: 'word/document.xml', data: ${JSON.stringify(docXml)} },
+      { name: 'word/_rels/document.xml.rels', data: ${JSON.stringify(relsDocx)} },
+      { name: 'word/media/image1.png', data: new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82]) }
+    ])`);
+    const buf = new Uint8Array(await blob.arrayBuffer());
+    const h = U(w, 'docxToHtmlFull(new Uint8Array(' + JSON.stringify(Array.from(buf)) + '))');
+    ok(h.includes('<h3>عنوان فصل آزمایشی</h3>'), 'DOCX کامل: تیتر ← h3');
+    ok(h.includes('<b><i>پررنگ کج</i></b>'), 'DOCX کامل: بولد+کج اجرا');
+    ok(h.includes('<table class="bk-table">') && h.includes('<td>خانه یک</td>') && h.includes('<td>خانه دو</td>'), 'DOCX کامل: جدول');
+    ok(h.includes('data:image/png;base64,iVBOR'), 'DOCX کامل: عکس به‌صورت data URI');
+  }
+  // واردات EPUB: متادیتا، spine و عکس داخلی
+  {
+    const { w } = boot();
+    const opf = `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>کتاب آزمایشی من</dc:title><dc:creator>نویسنده تست</dc:creator></metadata><manifest><item id="c1" href="ch1.xhtml" media-type="application/xhtml+xml"/><item id="c2" href="ch2.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/><itemref idref="c2"/></spine></package>`;
+    const cont = `<?xml version="1.0"?><container><rootfiles><rootfile full-path="OEBPS/book.opf"/></rootfiles></container>`;
+    const ch1 = `<html><head><title>فصل یکم</title></head><body><h1>فصل یکم</h1><p>متن فصل اول کتاب آزمایشی.</p><img src="pic.png"/></body></html>`;
+    const ch2 = `<html><body><h1>فصل دوم</h1><p>متن فصل دوم در اینجا است.</p></body></html>`;
+    const blob = w.eval(`makeZip([
+      { name: 'META-INF/container.xml', data: ${JSON.stringify(cont)} },
+      { name: 'OEBPS/book.opf', data: ${JSON.stringify(opf)} },
+      { name: 'OEBPS/ch1.xhtml', data: ${JSON.stringify(ch1)} },
+      { name: 'OEBPS/ch2.xhtml', data: ${JSON.stringify(ch2)} },
+      { name: 'OEBPS/pic.png', data: new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82]) }
+    ])`);
+    const buf = new Uint8Array(await blob.arrayBuffer());
+    const res = U(w, 'epubToChapters(new Uint8Array(' + JSON.stringify(Array.from(buf)) + '))');
+    ok(res.title === 'کتاب آزمایشی من' && res.author === 'نویسنده تست', 'EPUB: عنوان و نویسنده از متادیتا');
+    ok(res.chapters.length === 2 && res.chapters[0].title === 'فصل یکم', 'EPUB: سرفصل‌ها به ترتیب spine');
+    ok(res.chapters[0].html.includes('data:image/png;base64,iVBOR') && res.chapters[1].html.includes('متن فصل دوم'), 'EPUB: عکس داخلی و متن فصل دوم');
+  }
+  // شروع سریع: قالب‌های آماده و پکیج ثابت
+  {
+    const { w } = boot();
+    const list = U(w, 'starterList()');
+    ok(Array.isArray(list) && list.length === 4 && list.some(x => x.name.includes('رمان')) && list.some(x => x.name.includes('جزوه')) && list.some(x => x.name.includes('شعر')) && list.some(x => x.name.includes('کاتالوگ')), 'شروع سریع: چهار قالب آماده (رمان/جزوه/شعر/کاتالوگ)');
+    const pr = U(w, 'makeStarter(1, "پروژه تست آموزشی")');
+    ok(pr && pr.chapters.length === 4 && pr.chapters[1].parent === 1 && !!pr.look.headerBg && /^[0-9a-f]{8}$/.test(pr.misc.bookPkg) && pr.misc.bookVer === 1, 'قالب جزوه: فصل و زیرسرفصل + ظاهر + پکیج ثابت اولیه');
+    ok(w.eval('typeof app.starterSheet') === 'function' && w.eval('typeof app.createStarter') === 'function' && w.eval('typeof app.importEpub') === 'function', 'رابط شروع سریع و واردات EPUB در دسترس است');
+    const pkgIdem = w.eval('(()=>{ const o={misc:{}}; const a=app.utils.bookPkgOf(o); return app.utils.bookPkgOf(o)===a && app.utils.bookVerOf(o)===1; })()');
+    ok(pkgIdem, 'bookPkgOf: شناسه یکتا ساخته و ثابت می‌ماند');
+  }
+  // سازنده مرورگری APK: پچ versionCode روی قالب واقعی و ساخت کامل (با کلید تزریق‌شده در CI)
+  {
+    const { w } = boot();
+    const apkBuf = fs.readFileSync(path.join(repoRoot, 'apk-build', 'assets', 'template', 'base.apk'));
+    const arr = JSON.stringify(Array.from(apkBuf));
+    const resPatch = w.eval(`(()=>{ const es=APKMAKER._test.readZip(new Uint8Array(${arr})); const m=es.find(e=>e.name==='AndroidManifest.xml').data; const b=APKMAKER._test.findVersionCode(m); const p=APKMAKER._test.patchVersionCode(m,7); const a=APKMAKER._test.findVersionCode(m); return b+','+p+','+a; })()`);
+    ok(resPatch === '1,true,7', 'apkbuilder.js: پچ versionCode مانیفست باینری قالب (۱ به ۷)');
+    if (w.eval('APKMAKER._test.hasTemplate()')) {
+      const r = await w.eval(`APKMAKER.build('<html><body>تست</body></html>', 'کتاب تست', null, { pkgSuffix: 'abc12345', versionCode: 7 })`);
+      ok(r.pkg === 'ir.learnniko.bkabc12345' && r.versionCode === 7, 'apkbuilder.js: ساخت APK با پکیج ثابت و کد نسخه کتاب');
+      const buf2 = new Uint8Array(await r.blob.arrayBuffer());
+      const chk = w.eval(`(()=>{ const es=APKMAKER._test.readZip(new Uint8Array(${JSON.stringify(Array.from(buf2))})); const m=es.find(e=>e.name==='AndroidManifest.xml').data; return APKMAKER._test.findVersionCode(m); })()`);
+      ok(chk === 7, 'apkbuilder.js: مانیفست APK خروجی versionCode=۷ دارد');
+    }
+  }
   // سفیدفهرست BookFileProvider
   const prov = fs.readFileSync(dir + '../../apk-build/src/ir/hamidazizi/ketabsaz/BookFileProvider.java', 'utf8');
   ok(prov.includes('getCanonicalPath') && prov.includes('DIRECTORY_DOWNLOADS') && prov.includes('getExternalFilesDir'), 'BookFileProvider: فقط مسیرهای مجاز برنامه');
   // Gradle و CI و مستندات
   ok(fs.existsSync(path.join(repoRoot, 'apk-build', 'build.gradle')) && fs.existsSync(path.join(repoRoot, 'settings.gradle')), 'پروژه Gradle وجود دارد');
   const gradle = fs.readFileSync(path.join(repoRoot, 'apk-build', 'build.gradle'), 'utf8');
-  ok(gradle.includes('compileSdk 35') && gradle.includes('targetSdk 35') && gradle.includes('VERSION_17') && gradle.includes("versionName '6.13.1'"), 'Gradle: SDK 35 + جاوا ۱۷ + نسخه ۶.۱۳.۰');
+  ok(gradle.includes('compileSdk 35') && gradle.includes('targetSdk 35') && gradle.includes('VERSION_17') && gradle.includes("versionName '6.14.0'"), 'Gradle: SDK 35 + جاوا ۱۷ + نسخه ۶.۱۴.۰');
   ok(fs.existsSync(path.join(repoRoot, '.github', 'workflows', 'ci.yml')), 'CI گیت‌هاب وجود دارد');
   ok(fs.existsSync(path.join(repoRoot, 'README.md')) && fs.existsSync(path.join(repoRoot, 'SECURITY.md')), 'README و SECURITY در ریشه‌اند');
   ok(!fs.existsSync(path.join(repoRoot, 'tmp', 'build-guide.md')), 'راهنمای بیلد از tmp/ به README منتقل شد');
   const buildSh = fs.readFileSync(path.join(repoRoot, 'apk-build', 'build.sh'), 'utf8');
-  ok(!buildSh.includes('Hamid@Book') && buildSh.includes('--version-code 49'), 'build.sh: بدون گذرواژه هاردکد و versionCode ۴۹');
+  ok(!buildSh.includes('Hamid@Book') && buildSh.includes('--version-code 50'), 'build.sh: بدون گذرواژه هاردکد و versionCode ۵۰');
   // مسیرها در سورس تست‌ها نسبی‌اند (دیگر مسیر مطلق ماشین سازنده نیست)
   const selfSrc = fs.readFileSync(path.join(__testDir, 'upgrade.mjs'), 'utf8');
   ok(!selfSrc.includes('/home/' + 'user/'), 'تست‌ها مسیر نسبی دارند');

@@ -2,7 +2,7 @@
 var app = (function () {
   var KEY = 'bookmaker.projects', CUR = 'bookmaker.current';
   var P = null, curTab = 0, selChapter = null, uid = 1;
-  var APP_VER = '6.13.1';
+  var APP_VER = '6.14.0';
 
   /* پشتیبانی WebView قدیمی (اندروید ۶): NodeList.forEach برای همه ی کد ها */
   if (window.NodeList && !NodeList.prototype.forEach) NodeList.prototype.forEach = Array.prototype.forEach;
@@ -525,7 +525,7 @@ var app = (function () {
       page: { size: 'a4', w: 210, h: 297, mt: 20, mr: 15, mb: 20, ml: 15, header: '', footer: '', pnum: true },
       styles: { body: 15, bodyLH: 1.9, h1: 24, h2: 19, h3: 16, quote: 14, caption: 12, footnote: 11 },
       cover: { on: false, tpl: 0, bg: '', color: '#123a5e', ov: 0.35, title: '', sub: '', author: '', publisher: '' },
-      misc: { pkg: 'com.learnniko.mybook', appName: 'کتاب من', minSdk: '21', globalPass: '', exitConfirm: true, orientation: 'auto' },
+      misc: { pkg: 'com.learnniko.mybook', appName: 'کتاب من', minSdk: '21', globalPass: '', exitConfirm: true, orientation: 'auto', bookPkg: '', bookVer: 1 },
       features: {
         search: true, copy: true, night: true, bookmark: true, share: true, zoom: true,
         fontBtn: true, clickSound: true, offline: true, responsive: true, lock: true, media: true
@@ -537,6 +537,8 @@ var app = (function () {
     var b = blank();
     p.name = p.name || 'کتاب من';
     p.features = p.features || b.features; p.misc = p.misc || b.misc;
+    if (!/^[0-9a-f]{8}$/.test(p.misc.bookPkg || '')) p.misc.bookPkg = newBookPkg(); /* پکیج ثابت کتاب خروجی: یک بار ساخته و برای همیشه حفظ می‌شود */
+    if (!(parseInt(p.misc.bookVer, 10) >= 1)) p.misc.bookVer = 1;
     p.look = p.look || b.look; p.look2 = p.look2 || b.look2;
     p.library = Array.isArray(p.library) ? p.library : [];
     p.products = p.products || '';
@@ -561,6 +563,81 @@ var app = (function () {
     })();
     return p;
   }
+  /* ===== شروع سریع: قالب‌های آماده ی کتاب ===== */
+  var STARTERS = [
+    {
+      key: 'novel', name: 'قالب رمان و داستان', defName: 'رمان من',
+      title: 'رمان من', author: '', desc: 'رمان یا مجموعه داستان شما؛ فصل‌ها را یکی‌یکی بنویسید.',
+      look: { menuBg: '#f6ecdd', menuBg2: '#e7d3b5', menuText: '#5b3a1a', headerBg: '#7a4a21', headerText: '#fff7ea', pageBg: '#fbf3e4', contentBg: '#fffdf7', textColor: '#3d2c17', font: 'Tahoma', fontSize: 16, radius: 10, animation: 'slideUp' },
+      look2: { splash: true, splashText: 'در حال بارگذاری رمان...', bgImage: '', theme: 'رمان' },
+      cover: { on: true, tpl: 0, color: '#7a4a21' },
+      chapters: [
+        { t: 'فصل اول', h: '<p>ظهرِ یک روز داغ تابستان، وقتی آفتاب از پنجره ی اتاق روی فرش کشیده بود، پیرمرد کتاب کهنه ای را از قفسه پایین آورد و گفت: «این کتاب، مال توست».</p><p>این متن <b>نمونه</b> است؛ آن را با نوشته ی خودتان جایگزین کنید. هر فصل یک سرفصل جدا در تب «محتوا» است.</p><blockquote>«هر کتابی، دری است که اگر بازش کنی، راهت را عوض می‌کند.»</blockquote>' },
+        { t: 'فصل دوم', h: '<p>متن فصل دوم را اینجا بنویسید. برای افزودن فصل تازه، از تب «محتوا» دکمه ی «+ سرفصل» را بزنید.</p>' },
+        { t: 'درباره نویسنده', h: '<p>نام و شرح کوتاهی درباره ی خودتان اینجا بنویسید.</p>' }
+      ]
+    },
+    {
+      key: 'edu', name: 'قالب جزوه آموزشی', defName: 'جزوه آموزشی من', menuStyle: 'list',
+      title: 'جزوه آموزشی', author: '', desc: 'جزوه درسی با فصل، درس و آزمون؛ ساختار آماده برای معلم و مدرس.',
+      look: { menuBg: '#e7f4ec', menuBg2: '#bfe3cf', menuText: '#14532d', headerBg: '#15803d', headerText: '#ffffff', pageBg: '#f2f8f3', contentBg: '#ffffff', textColor: '#1f2937', font: 'Tahoma', fontSize: 15, radius: 12, animation: 'fadeIn' },
+      look2: { splash: true, splashText: 'در حال بارگذاری جزوه...', bgImage: '', theme: 'آموزشی' },
+      cover: { on: true, tpl: 1, color: '#15803d' },
+      chapters: [
+        { t: 'فصل اول: آشنایی', h: '<h3>هدف این جزوه</h3><p>در این جزوه، قدم‌به‌قدم یک موضوع را یاد می‌گیرید. متن نمونه را با محتوای درس خودتان جایگزین کنید.</p><ul><li>هدف جلسه را مشخص کنید</li><li>متن درس را بنویسید</li><li>در پایان، آزمون بگیرید</li></ul>' },
+        { t: 'درس اول', parent: 0, h: '<h3>متن درس اول</h3><p>شرح درس را اینجا بنویسید. جدول زیر نمونه است:</p><table class="bk-table"><tr><td><b>عنوان</b></td><td><b>توضیح</b></td></tr><tr><td>مورد اول</td><td>شرح مورد اول</td></tr><tr><td>مورد دوم</td><td>شرح مورد دوم</td></tr></table>' },
+        { t: 'درس دوم', parent: 0, h: '<p>متن درس دوم را اینجا بنویسید.</p><blockquote>نکته ی مهم درس را داخل کادر نقل قول بنویسید تا در چشم بماند.</blockquote>' },
+        { t: 'آزمون پایان فصل', h: '<p>برای ساختن آزمون چهارگزینه‌ای یا درست/غلط، در ویرایشگر از دکمه ی ستاره (بلوک‌های آموزشی) استفاده کنید.</p>' }
+      ]
+    },
+    {
+      key: 'poetry', name: 'قالب شعر و ادبیات', defName: 'دیوان من',
+      title: 'دیوان من', author: '', desc: 'مجموعه شعر شما با چیدمان وسط‌چین و حال‌وهوای ادبی.',
+      look: { menuBg: '#f6eef5', menuBg2: '#e3c8de', menuText: '#581c48', headerBg: '#86198f', headerText: '#ffffff', pageBg: '#fdf6fb', contentBg: '#fffdfd', textColor: '#3b1f35', font: 'Tahoma', fontSize: 17, radius: 14, animation: 'fadeIn' },
+      look2: { splash: true, splashText: 'در حال بارگذاری دیوان...', bgImage: '', theme: 'شعر' },
+      cover: { on: true, tpl: 2, color: '#86198f' },
+      chapters: [
+        { t: 'شعرهای من', h: '<p style="text-align:center">شب آمد و ماه از پنجره خندید<br>دلِ خسته ی من، باز تو را دید<br>این بیت‌ها نمونه‌اند؛<br>شعر خودتان را اینجا بنویسید.</p>' },
+        { t: 'شعر تازه', h: '<p style="text-align:center">هر مصرع را در یک خط جدا بنویسید<br>و از دکمه ی وسط‌چین در نوار ویرایشگر استفاده کنید.</p>' },
+        { t: 'درباره شاعر', h: '<p>شرح کوتاهی درباره ی خودتان و شعرهایتان اینجا بنویسید.</p>' }
+      ]
+    },
+    {
+      key: 'catalog', name: 'قالب کاتالوگ و محصولات', defName: 'کاتالوگ من', menuStyle: 'list',
+      title: 'کاتالوگ محصولات', author: '', desc: 'معرفی فروشگاه یا خدمات شما با جدول محصولات و قیمت.',
+      look: { menuBg: '#eef2f7', menuBg2: '#cfdce8', menuText: '#1e3a5f', headerBg: '#1d4ed8', headerText: '#ffffff', pageBg: '#f5f7fa', contentBg: '#ffffff', textColor: '#1f2937', font: 'Tahoma', fontSize: 15, radius: 8, animation: 'slideUp' },
+      look2: { splash: true, splashText: 'در حال بارگذاری کاتالوگ...', bgImage: '', theme: 'کاتالوگ' },
+      cover: { on: true, tpl: 0, color: '#1d4ed8' },
+      chapters: [
+        { t: 'معرفی فروشگاه', h: '<h3>به فروشگاه ما خوش آمدید</h3><p>شرح کوتاهی درباره ی کسب‌وکار خودتان اینجا بنویسید؛ این متن نمونه است.</p>' },
+        { t: 'محصولات', h: '<table class="bk-table"><tr><td><b>محصول</b></td><td><b>توضیح</b></td><td><b>قیمت</b></td></tr><tr><td>محصول نمونه یک</td><td>توضیح کوتاه</td><td>۱۰۰٬۰۰۰ تومان</td></tr><tr><td>محصول نمونه دو</td><td>توضیح کوتاه</td><td>۲۵۰٬۰۰۰ تومان</td></tr></table>' },
+        { t: 'راه‌های خرید و تماس', h: '<p>تلفن سفارش: ۰۹۱۲ ــــ ــــ<br>وب‌سایت: www.example.com<br>نشانی: ...</p>' }
+      ]
+    }
+  ];
+  function starterList() {
+    return STARTERS.map(function (d) { return { key: d.key, name: d.name, desc: d.desc, chapters: d.chapters.length }; });
+  }
+  function makeStarter(idx, name) {
+    var d = STARTERS[idx];
+    if (!d) return null;
+    var p = blank(name || d.defName);
+    p.title = d.title; p.author = d.author || ''; p.desc = d.desc || ''; p.version = '1.0.0';
+    p.look = JSON.parse(JSON.stringify(d.look));
+    p.look2 = JSON.parse(JSON.stringify(d.look2));
+    if (d.cover) p.cover = Object.assign({}, blank().cover, d.cover);
+    if (d.menuStyle) p.menuStyle = d.menuStyle;
+    p.chapters = d.chapters.map(function (c, i) {
+      var ch = { id: i + 1, parent: null, title: c.t, html: sanitizeHtml(c.h) };
+      if (c.parent != null && d.chapters[c.parent]) ch.parent = c.parent + 1;
+      return ch;
+    });
+    p.created = p.updated = Date.now();
+    p.misc.bookPkg = newBookPkg();
+    p.misc.bookVer = 1;
+    return p;
+  }
+
   function all() { return projAll(); }
   var saveT = null, dirty = false;
   function flush() {
@@ -740,11 +817,11 @@ var app = (function () {
     h.unshift({ name: name, size: size, t: Date.now() });
     storeSet('bm.outputs', JSON.stringify(h.slice(0, 20)));
   }
-  function apkDone(path, pkg, size, name) {
+  function apkDone(path, pkg, size, name, vc) {
     saveHist(name, size);
     var m = sheet('فایل APK آماده ی نصب است',
       '<div class="lib"><span>' + ic('install', 20) + '</span><b>' + esc(name) + '</b><small>' + Math.round(size / 1024) + ' KB</small></div>' +
-      '<p class="hint">به صورت خودکار در پوشه ی <b>Download</b> ذخیره شد.<br>نام بسته: <span dir="ltr">' + esc(pkg) + '</span></p>' +
+      '<p class="hint">به صورت خودکار در پوشه ی <b>Download</b> ذخیره شد.<br>نام بسته: <span dir="ltr">' + esc(pkg) + '</span>' + (vc ? '<br>کد نسخه کتاب: ' + esc(vc) : '') + '</p>' +
       '<button class="btn primary block" id="inst">نصب روی همین گوشی</button>' +
       '<button class="btn block" id="shr">ارسال برای دیگران</button>');
     m.querySelector('#inst').onclick = function () { AndroidBridge.installApk(path); };
@@ -982,6 +1059,8 @@ var app = (function () {
       '<div class="card"><h3>مشخصات کتاب خروجی</h3>' +
       fld('نام بسته (package)', '<input dir="ltr" data-misc="pkg" value="' + esc(M.pkg) + '">', 'مثال: com.example.mybook — فقط حروف انگلیسی، عدد و نقطه') +
       fld('نام نمایشی برنامه', '<input data-misc="appName" value="' + esc(M.appName) + '">') +
+      fld('نسخه ی کتاب خروجی (versionCode)', '<input type="number" min="1" step="1" dir="ltr" data-misc="bookVer" value="' + esc(M.bookVer || 1) + '">', 'برای آپدیت کتاب‌های APK قبلی، هر بار خروجی گرفتن این عدد را یک واحد بیشتر کنید (مثلاً ۱، ۲، ۳...).') +
+      fld('پکیج ثابت کتاب خروجی', '<input dir="ltr" readonly value="ir.learnniko.bk' + esc(bookPkgOf(P)) + '">', 'این شناسه یک بار برای همین پروژه ساخته شده و ثابت می‌ماند تا خواننده‌های قبلی کتاب، نسخه ی تازه را به‌عنوان آپدیت بگیرند. از «نسخه ی تازه از این پروژه» که بسازید، پکیج تازه‌ای می‌گیرد.') +
       fld('حداقل نسخه اندروید', '<select data-misc="minSdk">' + ['19', '21', '23', '26', '29'].map(function (v) {
         return '<option' + (M.minSdk === v ? ' selected' : '') + '>' + v + '</option>';
       }).join('') + '</select>') +
@@ -1393,51 +1472,293 @@ var app = (function () {
     return out.join('\n') || '<p></p>';
   }
 
-  /* ===== واردات: Word (docx) — خواندن zip و document.xml ===== */
-  function docxXml(u8) {
-    /* یافتن فهرست مرکزی zip و استخراج ورودی موردنظر با inflateRaw */
-    var dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
-    var i, eocd = -1;
-    for (i = u8.length - 22; i >= 0 && i > u8.length - 66000; i--) { if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; } }
-    if (eocd < 0) return null;
-    var cnt = dv.getUint16(eocd + 10, true), off = dv.getUint32(eocd + 16, true);
-    for (i = 0; i < cnt; i++) {
-      if (dv.getUint32(off, true) !== 0x02014b50) break;
-      var method = dv.getUint16(off + 10, true), csize = dv.getUint32(off + 20, true), nameLen = dv.getUint16(off + 28, true), exLen = dv.getUint16(off + 30, true), cmLen = dv.getUint16(off + 32, true), lho = dv.getUint32(off + 42, true);
-      var nm = '';
-      for (var j = 0; j < nameLen; j++) nm += String.fromCharCode(u8[off + 46 + j]);
-      if (nm === 'word/document.xml') {
-        var lnl = dv.getUint16(lho + 26, true), lel = dv.getUint16(lho + 28, true);
-        var dstart = lho + 30 + lnl + lel;
-        var raw = u8.subarray(dstart, dstart + csize);
-        var data = (method === 0) ? raw : pako.inflateRaw(raw);
-        var txt = '';
-        for (var k = 0; k < data.length; k++) txt += String.fromCharCode(data[k]);
-        return decodeUtf8(txt);
-      }
-      off += 46 + nameLen + exLen + cmLen;
-    }
-    return null;
-  }
+  /* ===== ابزارهای خواندن ZIP (DOCX و EPUB) و پکیج ثابت کتاب خروجی ===== */
   function decodeUtf8(bin) {
     try { return decodeURIComponent(escape(bin)); } catch (e) { return bin; }
   }
-  function docxToHtml(xml) {
-    var out = [];
-    var paras = xml.split(/<w:p[ >]/).slice(1);
-    paras.forEach(function (p) {
-      var style = (/w:pStyle w:val="([^"]+)"/.exec(p) || [])[1] || '';
-      var texts = [];
-      var re = /<w:t[^>]*>([\s\S]*?)<\/w:t>/g, m;
-      while ((m = re.exec(p))) texts.push(m[1]);
-      var txt = texts.join('').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').trim();
-      if (!txt) return;
-      if (/^Heading[12]$/.test(style)) out.push('<h3>' + txt + '</h3>');
-      else if (/^Heading[34]$/.test(style)) out.push('<h4>' + txt + '</h4>');
-      else if (p.indexOf('<w:numPr') > -1) out.push('<ul><li>' + txt + '</li></ul>');
-      else out.push('<p>' + txt + '</p>');
+  function bytesToBinary(u8) {
+    var s = '', i;
+    for (i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+    return s;
+  }
+  /* همه ی ورودی‌های ZIP به صورت {نام: Uint8Array} (Stored یا Deflate با pako) */
+  function zipEntries(u8) {
+    var dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), i, eocd = -1;
+    for (i = u8.length - 22; i >= 0 && i > u8.length - 66000; i--) { if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; } }
+    if (eocd < 0) throw new Error('zip-invalid');
+    var count = dv.getUint16(eocd + 10, true), cdOff = dv.getUint32(eocd + 16, true), p = cdOff, out = {};
+    for (var k = 0; k < count; k++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) break;
+      var method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+      var nameLen = dv.getUint16(p + 28, true), extraLen = dv.getUint16(p + 30, true), cmtLen = dv.getUint16(p + 32, true);
+      var lho = dv.getUint32(p + 42, true);
+      var nameBytes = u8.subarray(p + 46, p + 46 + nameLen), name = '';
+      try { name = new TextDecoder('utf-8').decode(nameBytes); } catch (e2) { name = decodeUtf8(bytesToBinary(nameBytes)); }
+      var lNameLen = dv.getUint16(lho + 26, true), lExtraLen = dv.getUint16(lho + 28, true);
+      var dataOff = lho + 30 + lNameLen + lExtraLen;
+      var raw = u8.subarray(dataOff, dataOff + csize), data;
+      if (method === 0) data = raw;
+      else if (method === 8) {
+        if (!window.pako || !pako.inflateRaw) throw new Error('zip-deflate-unavailable');
+        data = pako.inflateRaw(raw);
+      } else throw new Error('zip-method');
+      if (name && name.charAt(name.length - 1) !== '/') out[name] = data instanceof Uint8Array ? data : new Uint8Array(data);
+      p += 46 + nameLen + extraLen + cmtLen;
+    }
+    return out;
+  }
+  function entryText(entries, name) {
+    var b = entries[name];
+    if (!b) return null;
+    try { return new TextDecoder('utf-8').decode(b); } catch (e) { return decodeUtf8(bytesToBinary(b)); }
+  }
+  function bytesToDataUri(u8, mime) { return 'data:' + (mime || 'application/octet-stream') + ';base64,' + btoa(bytesToBinary(u8)); }
+  function mimeForName(name) {
+    var m = /\.([a-z0-9]+)$/i.exec(name || ''), ext = m ? m[1].toLowerCase() : '';
+    return ({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', bmp: 'image/bmp', avif: 'image/avif' })[ext] || 'application/octet-stream';
+  }
+  function mediaDataUri(entries, name) {
+    var b = entries[name];
+    if (!b || b.length > 5 * 1024 * 1024) return ''; /* سقف ۵ مگابایت برای هر تصویر واردشده */
+    return bytesToDataUri(b, mimeForName(name));
+  }
+  function xmlUnescape(s) {
+    return String(s || '')
+      .replace(/&#x([0-9a-fA-F]+);/g, function (m, h) { return String.fromCharCode(parseInt(h, 16)); })
+      .replace(/&#(\d+);/g, function (m, d) { return String.fromCharCode(parseInt(d, 10)); })
+      .replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  }
+  function zipResolve(baseDir, href) {
+    var h = String(href || '').split('#')[0].split('?')[0];
+    try { h = decodeURIComponent(h); } catch (e) { }
+    var parts = (baseDir ? baseDir.split('/') : []).concat(h.split('/')), out = [];
+    parts.forEach(function (seg) { if (!seg || seg === '.') return; if (seg === '..') { out.pop(); return; } out.push(seg); });
+    return out.join('/');
+  }
+  function dirOf(path) { var i = String(path || '').lastIndexOf('/'); return i > -1 ? path.slice(0, i) : ''; }
+  function relsParse(xml) {
+    var out = {}, re = /<Relationship\b[^>]*>/g, m;
+    while ((m = re.exec(xml || ''))) {
+      var tag = m[0];
+      var id = /\bId="([^"]+)"/.exec(tag), tg = /\bTarget="([^"]+)"/.exec(tag), ty = /\bType="([^"]+)"/.exec(tag);
+      if (id && tg) out[id[1]] = { target: xmlUnescape(tg[1]), type: ty ? ty[1] : '' };
+    }
+    return out;
+  }
+  /* شناسه ی ثابت پکیج کتاب خروجی — یک بار برای هر پروژه ساخته می‌شود تا آپدیت کتاب روی همان نصب خواننده بنشیند */
+  function newBookPkg() {
+    try {
+      var a = new Uint8Array(4);
+      (window.crypto || crypto).getRandomValues(a);
+      return Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    } catch (e) {
+      return ('0000000' + Math.floor(Math.random() * 0xffffffff).toString(16)).slice(-8);
+    }
+  }
+  function bookPkgOf(proj) {
+    if (!proj) proj = P;
+    if (!proj.misc) proj.misc = {};
+    if (!/^[0-9a-f]{8}$/.test(proj.misc.bookPkg || '')) proj.misc.bookPkg = newBookPkg();
+    return proj.misc.bookPkg;
+  }
+  function bookVerOf(proj) {
+    var v = parseInt(proj && proj.misc ? proj.misc.bookVer : 1, 10);
+    if (!(v >= 1) || v > 2100000000) v = 1;
+    return v;
+  }
+
+  /* ===== واردات: Word (docx) — متن، تیتر، فهرست، جدول و عکس ===== */
+  function docxXml(u8) { return entryText(zipEntries(u8), 'word/document.xml'); }
+  function docxRunHtml(runXml, ctx) {
+    var out = '', bOn = false, iOn = false, uOn = false;
+    var rpr = /<w:rPr[\s\S]*?<\/w:rPr>/.exec(runXml);
+    if (rpr) {
+      var bp = /<w:b(?:\s+w:val="([^"]*)")?\s*\/?>/.exec(rpr[0]);
+      if (bp && !/^(0|false|off)$/i.test(bp[1] || '')) bOn = true;
+      var ip = /<w:i(?:\s+w:val="([^"]*)")?\s*\/?>/.exec(rpr[0]);
+      if (ip && !/^(0|false|off)$/i.test(ip[1] || '')) iOn = true;
+      uOn = /<w:u[\s/>]/.test(rpr[0]);
+    }
+    var tre = /<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>|<w:tab\b[^>]*?(?:\/>|>[\s\S]*?<\/w:tab>)|<w:br\b[^>]*?(?:\/>|>[\s\S]*?<\/w:br>)|<w:cr\b[^>]*\/?>|<a:blip\b[^>]*>/g, m;
+    while ((m = tre.exec(runXml))) {
+      if (m[1] !== undefined) {
+        var t = esc(xmlUnescape(m[1]));
+        if (t) { if (uOn) t = '<u>' + t + '</u>'; if (iOn) t = '<i>' + t + '</i>'; if (bOn) t = '<b>' + t + '</b>'; out += t; }
+      } else if (m[0].indexOf('<w:tab') === 0) out += '&nbsp;&nbsp;&nbsp;&nbsp;';
+      else if (m[0].indexOf('<a:blip') === 0) {
+        var rid = /r:(?:embed|link)="([^"]+)"/.exec(m[0]);
+        var uri = rid && ctx && ctx.img ? ctx.img(rid[1]) : '';
+        if (uri) out += '<img src="' + uri + '" style="max-width:100%" alt="">';
+      } else out += '<br>';
+    }
+    return out;
+  }
+  function docxInnerHtml(inner, ctx) {
+    var out = '', re = /<w:hyperlink\b[^>]*>[\s\S]*?<\/w:hyperlink>|<w:r\b[^>]*>[\s\S]*?<\/w:r>|<a:blip\b[^>]*>/g, m;
+    while ((m = re.exec(inner))) {
+      var tok = m[0];
+      if (tok.indexOf('<w:hyperlink') === 0) {
+        var hid = /r:id="([^"]+)"/.exec(tok);
+        var runs = docxInnerHtml(tok.replace(/^<w:hyperlink[^>]*>/, '').replace(/<\/w:hyperlink>\s*$/, ''), ctx);
+        var href = hid && ctx && ctx.rels && ctx.rels[hid[1]] ? ctx.rels[hid[1]].target : '';
+        out += (href && /^(https?:|mailto:)/i.test(href)) ? '<a href="' + esc(href) + '">' + runs + '</a>' : runs;
+      } else if (tok.indexOf('<a:blip') === 0) {
+        var rid2 = /r:(?:embed|link)="([^"]+)"/.exec(tok);
+        var uri2 = rid2 && ctx && ctx.img ? ctx.img(rid2[1]) : '';
+        if (uri2) out += '<img src="' + uri2 + '" style="max-width:100%" alt="">';
+      } else out += docxRunHtml(tok, ctx);
+    }
+    return out;
+  }
+  function docxParaHtml(pXml, ctx) {
+    var stM = /<w:pStyle\s+w:val="([^"]+)"/.exec(pXml);
+    var stKey = stM ? stM[1].replace(/\s+/g, '') : '';
+    var jcM = /<w:jc\s+w:val="([^"]+)"/.exec(pXml), align = '';
+    if (jcM) {
+      if (jcM[1] === 'center') align = ' style="text-align:center"';
+      else if (jcM[1] === 'right') align = ' style="text-align:right"';
+      else if (jcM[1] === 'both') align = ' style="text-align:justify"';
+    }
+    var inner = docxInnerHtml(pXml, ctx);
+    var plain = inner.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
+    var hasImg = inner.indexOf('<img') > -1;
+    if (!plain && !hasImg) return null;
+    if (/<w:numPr[\s\S]*?<\/w:numPr>/.test(pXml)) return { li: inner };
+    if (!plain && hasImg) return { html: '<figure class="bk-item">' + inner + '</figure>' };
+    var tag = 'p';
+    if (stKey === 'Title') tag = 'h2';
+    else if (/^Heading[12]$/.test(stKey)) tag = 'h3';
+    else if (/^Heading[34]$/.test(stKey)) tag = 'h4';
+    else if (stKey === 'Heading5') tag = 'h5';
+    else if (stKey === 'Heading6') tag = 'h6';
+    return { html: '<' + tag + align + '>' + inner + '</' + tag + '>' };
+  }
+  function docxTableHtml(tblXml, ctx) {
+    var rows = '', rm, rowRe = /<w:tr\b[^>]*>([\s\S]*?)<\/w:tr>/g;
+    while ((rm = rowRe.exec(tblXml))) {
+      var cellTexts = [], cm, cellRe = /<w:tc\b[^>]*>([\s\S]*?)<\/w:tc>/g;
+      while ((cm = cellRe.exec(rm[1]))) {
+        var parts = [], pm, pRe = /<w:p\b[^>]*>[\s\S]*?<\/w:p>/g;
+        while ((pm = pRe.exec(cm[1]))) {
+          var pr = docxParaHtml(pm[0], ctx);
+          if (pr) parts.push(pr.li !== undefined ? pr.li : pr.html.replace(/^<[^>]+>/, '').replace(/<\/[^>]+>$/, ''));
+        }
+        cellTexts.push(parts.join('<br>'));
+      }
+      if (cellTexts.length) rows += '<tr>' + cellTexts.map(function (t) { return '<td>' + t + '</td>'; }).join('') + '</tr>';
+    }
+    return rows ? '<table class="bk-table">' + rows + '</table>' : '';
+  }
+  function docxToHtml(xml, ctx) {
+    xml = String(xml || '');
+    var bodyM = /<w:body[^>]*>([\s\S]*?)<\/w:body>/.exec(xml);
+    var src = bodyM ? bodyM[1] : xml;
+    var out = [], lis = [], m, re = /<w:tbl\b[^>]*>[\s\S]*?<\/w:tbl>|<w:p\b[^>]*>[\s\S]*?<\/w:p>/g;
+    function flushLis() {
+      if (lis.length) { out.push('<ul>' + lis.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>'); lis = []; }
+    }
+    while ((m = re.exec(src))) {
+      var tok = m[0];
+      if (tok.indexOf('<w:tbl') === 0) {
+        flushLis();
+        var th = docxTableHtml(tok, ctx);
+        if (th) out.push(th);
+      } else {
+        var pr = docxParaHtml(tok, ctx);
+        if (!pr) continue;
+        if (pr.li !== undefined) lis.push(pr.li);
+        else { flushLis(); out.push(pr.html); }
+      }
+    }
+    flushLis();
+    return out.join('\n');
+  }
+  function docxToHtmlFull(u8) {
+    var E = zipEntries(u8);
+    var xml = entryText(E, 'word/document.xml');
+    if (!xml) throw new Error('docx-no-document');
+    var rels = relsParse(entryText(E, 'word/_rels/document.xml.rels') || '');
+    var ctx = {
+      rels: rels,
+      img: function (rid) {
+        var r = rels[rid];
+        if (!r || !r.target || r.target.indexOf('://') > -1) return '';
+        return mediaDataUri(E, zipResolve('word', r.target));
+      }
+    };
+    return docxToHtml(xml, ctx);
+  }
+
+  /* ===== واردات: کتاب EPUB — پروژه تازه با سرفصل و عکس‌های داخلی ===== */
+  function epubTitleOf(html, fallback) {
+    var m = /<h[12]\b[^>]*>([\s\S]*?)<\/h[12]>/i.exec(html || '');
+    var t = m ? xmlUnescape(m[1].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim() : '';
+    return t || fallback || '';
+  }
+  function epubToChapters(u8) {
+    var E = zipEntries(u8);
+    var cont = entryText(E, 'META-INF/container.xml') || '';
+    var opfM = /full-path="([^"]+)"/.exec(cont);
+    var opfPath = opfM ? opfM[1] : '';
+    var title = '', author = '', items = {}, spine = [];
+    var opf = opfPath ? entryText(E, opfPath) : null;
+    if (opf) {
+      var tm = /<dc:title[^>]*>([\s\S]*?)<\/dc:title>/.exec(opf);
+      if (tm) title = xmlUnescape(tm[1].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+      var am = /<dc:creator[^>]*>([\s\S]*?)<\/dc:creator>/.exec(opf);
+      if (am) author = xmlUnescape(am[1].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+      var im, ire = /<item\s[^>]*>/g;
+      while ((im = ire.exec(opf))) {
+        var idM = /\bid="([^"]+)"/.exec(im[0]), hrM = /\bhref="([^"]+)"/.exec(im[0]);
+        if (idM && hrM) items[idM[1]] = hrM[1];
+      }
+      var sm, sre = /<itemref\s[^>]*>/g;
+      while ((sm = sre.exec(opf))) {
+        if (/linear="no"/.test(sm[0])) continue;
+        var ir = /\bidref="([^"]+)"/.exec(sm[0]);
+        if (ir && items[ir[1]]) spine.push(items[ir[1]]);
+      }
+    }
+    var opfDir = dirOf(opfPath);
+    function convert(path, raw) {
+      var html = raw || '';
+      var bm = /<body\b[^>]*>([\s\S]*?)<\/body>/i.exec(html);
+      if (bm) html = bm[1];
+      html = html.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<style[\s\S]*?<\/style>/gi, '')
+        .replace(/<nav\b[\s\S]*?<\/nav>/gi, '').replace(/<head[\s\S]*?<\/head>/gi, '');
+      html = html.replace(/<img\b[^>]*>/gi, function (tag) {
+        var sm2 = /\bsrc="([^"]*)"/.exec(tag);
+        if (!sm2) return '';
+        if (/^(data:|https?:\/\/)/i.test(sm2[1])) return tag;
+        var uri = mediaDataUri(E, zipResolve(dirOf(path), sm2[1]));
+        return uri ? '<img src="' + uri + '" alt="">' : '';
+      });
+      html = html.replace(/<a\b[^>]*\bhref="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, function (mm, href, inner) {
+        return /^(https?:|mailto:)/i.test(href) ? mm : inner;
+      });
+      return sanitizeHtml(html);
+    }
+    function hasContent(html) { return html.replace(/<[^>]+>/g, '').trim() || html.indexOf('<img') > -1; }
+    var chapters = [];
+    spine.forEach(function (href, idx) {
+      var pth = zipResolve(opfDir, href);
+      var raw = entryText(E, pth);
+      if (raw == null) return;
+      var bh = convert(pth, raw);
+      if (!hasContent(bh)) return;
+      chapters.push({ title: epubTitleOf(raw, 'فصل ' + (idx + 1)), html: bh });
     });
-    return out.join('\n') || '';
+    if (!chapters.length) {
+      Object.keys(E).filter(function (n) { return /\.x?html?$/i.test(n) && n.indexOf('META-INF') !== 0; }).sort().forEach(function (pth, idx) {
+        var raw = entryText(E, pth);
+        if (raw == null) return;
+        var bh = convert(pth, raw);
+        if (!hasContent(bh)) return;
+        chapters.push({ title: epubTitleOf(raw, pth.split('/').pop().replace(/\.x?html?$/i, '') || ('فصل ' + (idx + 1))), html: bh });
+      });
+    }
+    if (!chapters.length) throw new Error('epub-empty');
+    return { title: title || 'کتاب EPUB', author: author, chapters: chapters };
   }
 
   /* ===== ۳ ظاهر ===== */
@@ -2556,10 +2877,11 @@ var app = (function () {
     /* واردات Word / Markdown */
     importSheet: function () {
       sheet('واردات متن آماده',
-        '<p class="hint" style="margin-top:0">متن آماده ی خود را بیاورید: Word (docx) یا Markdown (md) — پاراگراف‌ها، تیترها و لیست‌ها به بلوک های ویرایشگر تبدیل می شوند (جدول و عکس Word نمی آید).</p>' +
+        '<p class="hint" style="margin-top:0">متن یا کتاب آماده ی خود را بیاورید: Word (docx) با متن، تیتر، جدول و عکس — یا Markdown (md) — یا کتاب EPUB که به‌صورت پروژه‌ای تازه با سرفصل‌های خودش وارد می‌شود.</p>' +
         '<div class="rowx">' +
-        '<button class="btn primary" onclick="app.importDocx()">📄 از فایل Word (docx)</button>' +
-        '<button class="btn" onclick="app.importMd()">📝 از فایل Markdown (md)</button></div>');
+        '<button class="btn primary" onclick="app.importDocx()">📄 Word (docx)</button>' +
+        '<button class="btn" onclick="app.importMd()">📝 Markdown</button></div>' +
+        '<div class="rowx"><button class="btn" onclick="app.importEpub()">📚 کتاب EPUB (پروژه تازه)</button></div>');
     },
     importDocx: function () {
       if (!window.pako || !pako.inflateRaw) { toast('موتور باز کردن Word بارگذاری نشده'); return; }
@@ -2567,9 +2889,7 @@ var app = (function () {
         busy(true, 'در حال خواندن فایل Word ...');
         setTimeout(function () {
           try {
-            var xml = docxXml(new Uint8Array(buf));
-            if (!xml) throw new Error('docx-empty');
-            var html = sanitizeHtml(docxToHtml(xml)); /* پاک‌سازی هنگام Import */
+            var html = sanitizeHtml(docxToHtmlFull(new Uint8Array(buf))); /* پاک‌سازی هنگام Import */
             if (!html) throw new Error('empty');
             var ch = { id: uid++, parent: null, title: 'وارد‌شده از Word', html: html };
             P.chapters.push(ch); selChapter = ch.id; save(true);
@@ -2593,6 +2913,39 @@ var app = (function () {
           go('content'); w2();
           toast('متن Markdown در سرفصل تازه درج شد');
         } catch (e) { alertBox('خطا', 'فایل Markdown خوانده نشد'); }
+      });
+    },
+    importEpub: function () {
+      if (!window.pako || !pako.inflateRaw) { toast('موتور باز کردن EPUB بارگذاری نشده'); return; }
+      pickFileBin('.epub,application/epub+zip', function (buf) {
+        busy(true, 'در حال خواندن کتاب EPUB ...');
+        setTimeout(function () {
+          try {
+            var res = epubToChapters(new Uint8Array(buf));
+            flush();
+            var a = all(), base = String(res.title || 'کتاب EPUB').slice(0, 60), nm = base, k = 2;
+            while (a[nm]) { nm = base + ' (' + k + ')'; k++; }
+            var proj = blank(nm);
+            proj.title = res.title || nm;
+            if (res.author) proj.author = res.author;
+            proj.desc = 'واردشده از فایل EPUB';
+            proj.chapters = res.chapters.map(function (c, idx) {
+              return { id: idx + 1, parent: null, title: c.title || ('فصل ' + (idx + 1)), html: c.html };
+            });
+            proj.created = proj.updated = Date.now();
+            proj.misc.bookPkg = newBookPkg();
+            proj.misc.bookVer = 1;
+            projMergeSave(proj);
+            P = proj;
+            uid = proj.chapters.length + 1;
+            selChapter = proj.chapters.length ? 1 : null;
+            save(true); busy(false); go('content'); w2();
+            toast('کتاب EPUB وارد شد: ' + faNum(proj.chapters.length) + ' سرفصل');
+          } catch (e) {
+            busy(false);
+            alertBox('خطا در باز کردن EPUB', 'این فایل EPUB قابل خواندن نیست یا محتوای متنی ندارد. یک فایل EPUB استاندارد را دوباره امتحان کنید.');
+          }
+        }, 60);
       });
     },
     /* چاپ / ذخیره ی PDF */
@@ -2729,6 +3082,7 @@ var app = (function () {
       while (a[nm]) { nm = n + ' (نسخه ' + k + ')'; k++; }
       var pj = normalizeProject(JSON.parse(JSON.stringify(a[n])));
       pj.name = nm; pj.created = pj.updated = Date.now(); pj.fav = 0; pj.arch = 0;
+      pj.misc.bookPkg = newBookPkg(); /* نسخه ی کپی، کتاب مستقلی است و پکیج خروجی تازه می‌گیرد */
       a[nm] = pj; projMergeSave(pj);
       toast('نسخه ی تازه ساخته شد: ' + nm);
       return nm;
@@ -2786,6 +3140,28 @@ var app = (function () {
           ' <small>(' + Math.round(f.size / 1024) + ' KB)</small></a></p>';
         insHTML(h);
         toast('فایل داخل ویرایشگر درج شد');
+      });
+    },
+    starterSheet: function () {
+      sheet('شروع سریع با قالب آماده',
+        '<p class="hint" style="margin-top:0">یکی از قالب‌ها را انتخاب کنید؛ پروژه‌ای تازه با ساختار، ظاهر و متن نمونه ساخته می‌شود و بعد همه‌چیز قابل ویرایش است.</p>' +
+        STARTERS.map(function (d, i) {
+          return '<button class="btn block" style="text-align:right;margin:6px 0" onclick="app.createStarter(' + i + ')"><b>' + esc(d.name) + '</b><br><small>' + esc(d.desc) + ' (' + faNum(d.chapters.length) + ' سرفصل آماده)</small></button>';
+        }).join(''));
+    },
+    createStarter: function (i) {
+      var d = STARTERS[i];
+      if (!d) return;
+      document.querySelectorAll('.mask').forEach(function (m) { m.remove(); }); /* بستن شیت قالب‌ها پیش از دیالوگ نام */
+      ask('نام پروژه', d.defName, function (n) {
+        var a = all();
+        if (a[n]) { alertBox('نام تکراری', 'پروژه‌ای با این نام وجود دارد؛ نام دیگری انتخاب کنید.'); return; }
+        flush();
+        P = makeStarter(i, n);
+        uid = P.chapters.length + 1;
+        selChapter = P.chapters.length ? P.chapters[0].id : null;
+        save(true); go('content'); w2();
+        toast('قالب «' + d.name + '» ساخته شد؛ متن‌های نمونه را ویرایش کنید');
       });
     },
     newProject: function () {
@@ -3110,7 +3486,7 @@ var app = (function () {
     setTheme: setTheme,
     /* ابزارهای عمومی (برای تست و استفاده ی داخلی) */
     utils: {
-      norm: norm, jDate: jDate, jStr: jStr, jStrFull: jStrFull, jFileDate: jFileDate, encBackup: encBackup, decBackup: decBackup, mdToHtml: mdToHtml, docxXml: docxXml, docxToHtml: docxToHtml,
+      norm: norm, jDate: jDate, jStr: jStr, jStrFull: jStrFull, jFileDate: jFileDate, encBackup: encBackup, decBackup: decBackup, mdToHtml: mdToHtml, docxXml: docxXml, docxToHtml: docxToHtml, docxToHtmlFull: docxToHtmlFull, epubToChapters: epubToChapters, bookPkgOf: bookPkgOf, bookVerOf: bookVerOf, newBookPkg: newBookPkg, starterList: starterList, makeStarter: makeStarter,
       qrGen: qrGen, qrPng: qrPng, buildPrintDoc: buildPrintDoc, validateBook: validateBook, pageDims: pageDims, paginateContent: paginateContent, pdfIntoEditor: pdfIntoEditor,
       sha256: sha256, faNum: faNum, sanitizeHtml: sanitizeHtml,
       backupFName: function (kind, name) {
@@ -3124,6 +3500,7 @@ var app = (function () {
       var html = generateBookHTML(P, 'final');
       var title = P.title || P.name;
       var name = (P.name || 'book').replace(/[\\/:*?"<>|\s]+/g, '-') + '.apk';
+      var pkgSuffix = bookPkgOf(P), bver = bookVerOf(P);
       setTimeout(function () {
         /* مسیر بومی: کامپایل و امضا در جاوا */
         if (window.AndroidBridge && (AndroidBridge.buildApkXfer || AndroidBridge.buildApk)) {
@@ -3131,27 +3508,27 @@ var app = (function () {
             var res;
             if (AndroidBridge.buildApkXfer) {
               xferSend(b64of(html));
-              res = JSON.parse(AndroidBridge.buildApkXfer(title, P.icon ? P.icon.split(',')[1] : '', name));
+              res = JSON.parse(AndroidBridge.buildApkXfer(title, P.icon ? P.icon.split(',')[1] : '', name, pkgSuffix, bver));
             } else {
               res = JSON.parse(AndroidBridge.buildApk(
-                b64of(html), title, P.icon ? P.icon.split(',')[1] : '', name));
+                b64of(html), title, P.icon ? P.icon.split(',')[1] : '', name, pkgSuffix, bver));
             }
             busy(false);
             if (res.error) { alertBox('خطا در ساخت APK', res.error); return; }
-            apkDone(res.path, res.pkg, res.size, name);
+            apkDone(res.path, res.pkg, res.size, name, bver);
           } catch (e) { busy(false); alertBox('خطا', e.message); }
           return;
         }
         /* مسیر مرورگر: کامپایل و امضا با WebCrypto */
         var icon = null;
         if (P.icon) { try { icon = dataURLtoU8(P.icon); } catch (e) { } }
-        APKMAKER.build(html, title, icon).then(function (r) {
+        APKMAKER.build(html, title, icon, { pkgSuffix: pkgSuffix, versionCode: bver }).then(function (r) {
           busy(false);
           dl(r.blob, name);
           saveHist(name, r.blob.size);
           sheet('فایل APK ساخته شد', '<p>بستهٔ نصبی کتاب شما آماده شد و دانلود گردید.</p>' +
             '<div class="lib"><span>' + ic('box', 20) + '</span><b>' + esc(name) + '</b><small>' + Math.round(r.blob.size / 1024) + ' KB</small></div>' +
-            '<p class="hint">نام بسته: <span dir="ltr">' + r.pkg + '</span><br>' +
+            '<p class="hint">نام بسته: <span dir="ltr">' + r.pkg + '</span><br>کد نسخه کتاب: ' + bver + '<br>' +
             'این فایل امضا شده است؛ آن را روی گوشی کپی کنید و با فعال کردن «نصب از منابع ناشناس» نصب نمایید.</p>');
         }).catch(function (e) { busy(false); alertBox('خطا در ساخت APK', e.message); });
       }, 60);
