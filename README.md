@@ -16,7 +16,7 @@ MainActivity (WebView نیتیو اندروید)
      ├─ bookgen.js        موتور تولید کتاب خروجی تک‌فایل HTML (خواننده + رمزگشایی سرفصل)
      ├─ exporters.js      خروجی‌های EPUB/CHM/HTML/TXT/DOCX/iOS/Windows/PWA
      ├─ apkbuilder.js     سازنده APK درون‌مرورگری (امضای JAR v1 با WebCrypto)
-     ├─ template.js       قالب APK کتاب + کلید امضای کتاب‌ها (Base64) — SECURITY.md را ببینید
+     ├─ template.js       قالب APK کتاب (فیلدهای کلید در ریپو خالی‌اند و موقع بیلد از Secret تزریق می‌شوند) — SECURITY.md را ببینید
      ├─ zip.js / pako.js / pdfjs.js / pdfworker.js   کتابخانه‌ها (ZIP، inflate برای DOCX، PDF)
      └─ style.css / manifest.json / sw.js / فونت وزیر
 apk-build/                 پوسته نیتیو + بیلد
@@ -25,7 +25,7 @@ apk-build/                 پوسته نیتیو + بیلد
  ├─ src/.../ApkBuilder.java     کامپایل و امضای APK کتاب در نیتیو
  ├─ src/.../JsonSplit.java      پارسر خام سطح‌بالای JSON (بدون درخت حافظه‌خور)
  ├─ src/.../BookFileProvider.java اشتراک امن فایل خروجی (فقط مسیرهای مجاز برنامه)
- ├─ assets/template/base.apk    قالب APK کتاب (همراه key.p12)
+ ├─ assets/template/base.apk    قالب APK کتاب (key.p12 فقط موقع بیلد تزریق می‌شود)
  └─ build.gradle / build.sh / build-aab.sh
 tests/                     تست‌های خودکار
 ```
@@ -39,8 +39,23 @@ tests/                     تست‌های خودکار
 - Gradle 8.9 برای بیلد اصلی (در CI خودکار نصب می‌شود؛ برای اولین توسعه محلی کافی است یک بار `gradle wrapper --gradle-version 8.9 --distribution-type bin` اجرا شود تا `gradlew` ساخته شود).
 - bundletool فقط برای مسیر دستی AAB (`build-aab.sh`).
 
+## کلیدها و Secrets (بیلد گیت‌هاب)
+
+هیچ فایل کلیدی در ریپو نیست. کلیدها فقط در Vault خارج از ریپو نگه داشته می‌شوند و موقع بیلد در CI از GitHub Secrets (`Settings → Secrets and variables → Actions`) تزریق می‌شوند:
+
+| Secret | مقدار |
+|---|---|
+| `RELEASE_KEYSTORE_BASE64` | Base64 فایل `hamid-release.jks` — ساخت با `python3 scripts/make_secret_payloads.py <vault>` |
+| `RELEASE_KEYSTORE_PASSWORD` | گذرواژه کلید انتشار (مستقیم در گیت‌هاب وارد شود؛ در سورس/چت نوشته نشود) |
+| `RELEASE_KEY_PASSWORD` | گذرواژه کلید (alias) — اگر خالی باشد از گذرواژه کی‌استور استفاده می‌شود |
+| `RELEASE_KEY_ALIAS` | اختیاری؛ پیش‌فرض `bookmaker` |
+| `BOOK_TEMPLATE_BUNDLE_BASE64` | Base64 باندل JSON کلید قالب کتاب (`key/cert/issuer/serial` + `p12_b64`) — همان اسکریپت بالا می‌سازد |
+
+اگر این Secretها تنظیم نشده باشند، CI فقط بیلد Debug می‌سازد و قابلیت ساخت APK کتاب داخل برنامه در آن بیلد غیرفعال است (هشدار در لاگ). پس از تنظیم Secretها، از صفحه Actions روی «Re-run jobs» بزنید تا APK انتشار (`ketabsaz-6.13.0-release-apk`) هم ساخته شود.
+
 ## ساخت با Gradle (مسیر اصلی)
 
+0. (برای بیلد محلی کامل) کلید قالب کتاب را تزریق کنید: `python3 scripts/inject_template_key.py --bundle <bundle.json>` — خروجی تزریق‌شده را هرگز کامیت نکنید.
 1. SDK را مشخص کنید (`local.properties` با `sdk.dir=...` یا متغیر `ANDROID_HOME`).
 2. کپی `android-app/www/` به `apk-build/assets/www/` به‌صورت خودکار توسط تسک `syncWebAssets` انجام می‌شود.
 3. `gradle :apk-build:assembleDebug` (یا `./gradlew :apk-build:assembleDebug` پس از ساخت wrapper)
@@ -58,13 +73,14 @@ gradle :apk-build:assembleRelease   # یا :apk-build:bundleRelease برای AAB
 
 ## ساخت دستی بدون Gradle (fallback)
 
+0. کلید قالب کتاب را تزریق کنید (مرحله ۰ بخش Gradle)؛ بدون آن `build.sh` برای محافظت از قابلیت «ساخت APK کتاب» متوقف می‌شود.
 1. محتوای `android-app/www/` را در `apk-build/assets/www/` کپی کنید (مهم!).
 2. `cd apk-build && bash build.sh` — ابزارها از پوشه `$SDK` خوانده می‌شوند (پیش‌فرض: `$HOME/.cache/sdk/sdk/android-13`؛ با `SDK=/path` تغییر دهید). JDK 17+ ترجیح داده می‌شود (`JAVA_HOME`).
-3. امضای انتشار: اگر فایل کلید انتشار باشد، گذرواژه باید در env باشد: `RELEASE_KS=/path/key.jks RELEASE_PASS=... bash build.sh`؛ وگرنه کلید محلی استفاده می‌شود.
+3. امضای انتشار: اگر فایل کلید انتشار باشد، گذرواژه باید در env باشد: `RELEASE_KS=/path/key.jks RELEASE_PASS=... bash build.sh`؛ وگرنه یک کلید محلی موقت روی همان ماشین ساخته می‌شود (فایل `keystore.jks` دیگر در ریپو نیست).
 4. ساخت AAB دستی: `bash build-aab.sh 6.13.0` (بعد از build.sh و با `KSPASS=...`).
 
 مشخصات فعلی: minSdk=23 (اندروید ۶+)، targetSdk=35، versionCode=46، versionName=6.13.0.
-`assets/template/base.apk` و `key.p12` برای «ساخت APK کتاب» داخل برنامه لازم‌اند؛ build.sh بدون آن‌ها متوقف می‌شود.
+`assets/template/base.apk` در ریپو است، اما `key.p12` و فیلدهای کلید `template.js` فقط موقع بیلد تزریق می‌شوند (بخش Secrets بالا).
 
 ## اجرای تست‌ها (روی هر ماشین، با مسیر نسبی)
 

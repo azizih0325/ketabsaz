@@ -17,7 +17,7 @@ rm -rf $OUT && mkdir -p $OUT/{compiled,gen,classes,dex}
 
 # محافظ: قالب کامپایل کتاب و کلید امضا باید موجود باشند (بازسازی ۶.۷.۱)
 if [ ! -f assets/template/base.apk ] || [ ! -f assets/template/key.p12 ]; then
-  echo "✘ خطا: assets/template/base.apk یا key.p12 موجود نیست — بدون این ها کامپایل کتاب داخل برنامه می شکند!"; exit 1
+  echo "✘ خطا: assets/template/base.apk یا key.p12 موجود نیست — بدون این ها کامپایل کتاب داخل برنامه می شکند!"; echo "  کلید در ریپو نیست؛ از Vault تزریق کنید: python3 ../scripts/inject_template_key.py --bundle <bundle.json>"; exit 1
 fi
 
 echo "» ۱/۶ کامپایل منابع"

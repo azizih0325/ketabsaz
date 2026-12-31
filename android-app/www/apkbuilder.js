@@ -118,6 +118,7 @@ var APKMAKER = (function () {
 
   /* ---------- ساخت APK ---------- */
   function build(bookHtml, title, iconU8) {
+    if (!APKTPL || !APKTPL.key || !APKTPL.cert) return Promise.reject(new Error('کلید امضای قالب کتاب در این نسخه وجود ندارد (بیلد بدون تزریق Secret ساخته شده است)'));
     var tpl = readZip(b64d(APKTPL.apk));
     var pkg = 'ir.learnniko.bk' + hash8(title + '|' + Math.floor(Date.now() / 86400000)); /* یکسان با جاوا: بر مبنای روز */
     var files = tpl.map(function (f) {

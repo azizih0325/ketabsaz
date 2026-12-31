@@ -15,13 +15,19 @@ tests/package-lock.json
 tests/tmp/
 tests/نمونه-کتاب-خروجی.html
 
-# کلیدها — فایل‌های کلید جدید هرگز کامیت نشوند (فایل‌های قدیمیِ ردیابی‌شده باید جداگانه از تاریخچه حذف و تعویض شوند؛ SECURITY.md را ببینید)
+# کلیدها — فقط در Vault خارج از ریپو و GitHub Secrets نگه داشته می‌شوند؛ هرگز کامیت نشوند (SECURITY.md را ببینید)
 keys/
 *.jks
 *.keystore
+*.p12
+private-vault/
+secrets-payload/
+*secret-payload*
 
 # متفرقه
 .DS_Store
 .idea/
 *.iml
 tmp/*.pdf
+__pycache__/
+*.pyc
