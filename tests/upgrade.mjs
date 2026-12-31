@@ -2139,7 +2139,7 @@ console.log('\n— ۶.۱۳.۰: امنیت، قفل واقعی سرفصل، ما�
     try {
       const { w } = boot();
       const checks = {
-        sanitize: typeof w.eval('typeof app.utils.sanitizeHtml') === 'function',
+        sanitize: w.eval('typeof app.utils.sanitizeHtml') === 'function',
         jstr: w.eval("app.utils.jStr(Date.now())").length >= 8,
         sha256: w.eval("app.utils.sha256('abc')") === 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
       };
