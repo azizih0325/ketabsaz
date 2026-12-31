@@ -89,27 +89,17 @@ jobs:
           else
             echo "::warning::Secret کلید قالب کتاب (BOOK_TEMPLATE_BUNDLE_BASE64) تنظیم نشده؛ ساخت APK کتاب در این بیلد غیرفعال خواهد بود"
           fi
-      - name: بازسازی کلید انتشار از Secrets (در صورت وجود)
-        id: releasekey
+      # ریلیز همیشه ساخته می‌شود: اگر Secret انتشار نباشد، بیلد عمداً با خطای واضح متوقف می‌شود
+      # (به‌جای آپلود بی‌صدای Debug). کلید فقط از Secrets وارد ماشین بیلد می‌شود و روی رانر موقت پاک می‌شود.
+      - name: بازسازی کلید انتشار از Secrets (اجباری برای ریلیز)
         env:
           RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
         run: |
-          if [ -n "$RELEASE_KEYSTORE_B64" ]; then
-            printf '%s' "$RELEASE_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/hamid-release.jks"
-            chmod 600 "$RUNNER_TEMP/hamid-release.jks"
-            echo "has_release=true" >> "$GITHUB_OUTPUT"
-            echo "فایل کلید انتشار از Secret بازسازی شد"
-          else
-            echo "has_release=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Secret کلید انتشار (RELEASE_KEYSTORE_BASE64) تنظیم نشده؛ فقط بیلد Debug انجام می‌شود"
-          fi
-      - name: ساخت Wrapper و بیلد Debug
-        run: |
-          gradle wrapper --gradle-version 8.9 --distribution-type bin
-          ./gradlew :apk-build:assembleDebug --stacktrace
-          ls -la apk-build/build/outputs/apk/debug/
-      - name: بیلد Release با کلید انتشار
-        if: steps.releasekey.outputs.has_release == 'true'
+          if [ -z "$RELEASE_KEYSTORE_B64" ]; then echo "::error::Secret کلید انتشار (RELEASE_KEYSTORE_BASE64) تنظیم نشده است — بیلد ریلیز بدون آن ممکن نیست"; exit 1; fi
+          printf '%s' "$RELEASE_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/hamid-release.jks"
+          chmod 600 "$RUNNER_TEMP/hamid-release.jks"
+          echo "فایل کلید انتشار از Secret بازسازی شد"
+      - name: ساخت Wrapper و بیلد Release
         env:
           RELEASE_KEYSTORE: ${{ runner.temp }}/hamid-release.jks
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
@@ -117,16 +107,10 @@ jobs:
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
         run: |
           if [ -z "$RELEASE_KEYSTORE_PASSWORD" ]; then echo "::error::Secret گذرواژه کلید انتشار (RELEASE_KEYSTORE_PASSWORD) تنظیم نشده است"; exit 1; fi
+          gradle wrapper --gradle-version 8.9 --distribution-type bin
           ./gradlew :apk-build:assembleRelease --stacktrace
           ls -la apk-build/build/outputs/apk/release/
-      - name: آپلود APK خروجی
-        uses: actions/upload-artifact@v4
-        with:
-          name: ketabsaz-6.13.0-debug-apk
-          path: apk-build/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
       - name: آپلود APK انتشار
-        if: steps.releasekey.outputs.has_release == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: ketabsaz-6.13.0-release-apk
