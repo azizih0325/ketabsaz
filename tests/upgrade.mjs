@@ -2257,7 +2257,7 @@ console.log('\n— ۶.۱۳.۰: امنیت، قفل واقعی سرفصل، ما�
   const manifestMig = fs.readFileSync(path.join(repoRoot, 'apk-build/AndroidManifest.xml'), 'utf8');
   ok(manifestMig.includes('targetSdkVersion="36"') && manifestMig.includes('enableOnBackInvokedCallback="true"'), 'AndroidManifest: targetSdk ۳۶ + برگشت پیش‌بینی‌شده');
   const ciMig = fs.readFileSync(path.join(repoRoot, '.github/workflows/ci.yml'), 'utf8');
-  ok(ciMig.includes('platforms;android-36') && ciMig.includes('build-tools;36.0.0') && ciMig.includes("gradle-version: '8.11.1'") && ciMig.includes('ketabsaz-6.15.0-release-apk'), 'CI: پلتفرم ۳۶ + بیلدتولز ۳۶ + Gradle 8.11.1');
+  ok(ciMig.includes('platforms;android-36') && ciMig.includes('build-tools;36.0.0') && ciMig.includes("gradle-version: '8.13'") && ciMig.includes('ketabsaz-6.15.0-release-apk'), 'CI: پلتفرم ۳۶ + بیلدتولز ۳۶ + Gradle 8.13');
   ok(fs.existsSync(path.join(repoRoot, '.github', 'workflows', 'ci.yml')), 'CI گیت‌هاب وجود دارد');
   ok(fs.existsSync(path.join(repoRoot, 'README.md')) && fs.existsSync(path.join(repoRoot, 'SECURITY.md')), 'README و SECURITY در ریشه‌اند');
   ok(!fs.existsSync(path.join(repoRoot, 'tmp', 'build-guide.md')), 'راهنمای بیلد از tmp/ به README منتقل شد');

@@ -36,7 +36,7 @@ tests/                     تست‌های خودکار
 
 - JDK 17 (برای Gradle) — بیلد دستی fallback با JDK 11 هم کار می‌کند.
 - Android SDK شامل platform 35 و build-tools 35 (شامل `aapt2`، `d8`، `zipalign`، `apksigner`، `android.jar`).
-- Gradle 8.11.1 برای بیلد اصلی (در CI خودکار نصب می‌شود؛ برای اولین توسعه محلی کافی است یک بار `gradle wrapper --gradle-version 8.11.1 --distribution-type bin` اجرا شود تا `gradlew` ساخته شود).
+- Gradle 8.13 برای بیلد اصلی (در CI خودکار نصب می‌شود؛ برای اولین توسعه محلی کافی است یک بار `gradle wrapper --gradle-version 8.13 --distribution-type bin` اجرا شود تا `gradlew` ساخته شود).
 - bundletool فقط برای مسیر دستی AAB (`build-aab.sh`).
 
 ## کلیدها و Secrets (بیلد گیت‌هاب)
@@ -114,7 +114,7 @@ CI گیت‌هاب (`.github/workflows/ci.yml`) هر سه گروه تست JS/ج�
 
 ## تغییرات نسخه ۶.۱۵.۰
 
-- مهاجرت به Android SDK 36: ‏`compileSdk` و `targetSdk` برابر ۳۶، ارتقای AGP به 8.11.1 و Gradle به 8.11.1؛ دکمه برگشت اندروید به `OnBackInvokedCallback` مهاجرت کرد چون در targetSdk 36 رویداد قدیمی برگشت (`KEYCODE_BACK`) دیگر فراخوانی نمی‌شود.
+- مهاجرت به Android SDK 36: ‏`compileSdk` و `targetSdk` برابر ۳۶، ارتقای AGP به 8.11.1 و Gradle به 8.13؛ دکمه برگشت اندروید به `OnBackInvokedCallback` مهاجرت کرد چون در targetSdk 36 رویداد قدیمی برگشت (`KEYCODE_BACK`) دیگر فراخوانی نمی‌شود.
 
 ## تغییرات نسخه ۶.۱۴.۰
 
