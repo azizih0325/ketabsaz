@@ -79,7 +79,7 @@ gradle :apk-build:assembleRelease   # یا :apk-build:bundleRelease برای AAB
 3. امضای انتشار: اگر فایل کلید انتشار باشد، گذرواژه باید در env باشد: `RELEASE_KS=/path/key.jks RELEASE_PASS=... bash build.sh`؛ وگرنه یک کلید محلی موقت روی همان ماشین ساخته می‌شود (فایل `keystore.jks` دیگر در ریپو نیست).
 4. ساخت AAB دستی: `bash build-aab.sh 6.13.1` (بعد از build.sh و با `KSPASS=...`).
 
-مشخصات فعلی: minSdk=23 (اندروید ۶+)، targetSdk=35، versionCode=47، versionName=6.13.1.
+مشخصات فعلی: minSdk=23 (اندروید ۶+)، targetSdk=35، versionCode=49، versionName=6.13.1.
 `assets/template/base.apk` در ریپو است، اما `key.p12` و فیلدهای کلید `template.js` فقط موقع بیلد تزریق می‌شوند (بخش Secrets بالا).
 
 ## اجرای تست‌ها (روی هر ماشین، با مسیر نسبی)
@@ -114,7 +114,7 @@ CI گیت‌هاب (`.github/workflows/ci.yml`) هر سه گروه تست JS/ج�
 
 ## تغییرات نسخه ۶.۱۳.۱
 
-- آماده‌سازی آپدیت انتشار در مایکت (versionCode ۴۷)؛ CI فقط ریلیز امضاشده می‌سازد. (نسخه منتشرشده در مایکت با کلید مایکت ری‌ساین شده است؛ آپدیت از پنل مایکت انجام می‌شود — SECURITY.md)
+- آماده‌سازی آپدیت انتشار در مایکت (versionCode ۴۹، بالاتر از نسخه منتشرشده ۴۸)؛ CI فقط ریلیز امضاشده با کلید انتشار (`hamid-release`) می‌سازد.
 - رفع دو اشکال تست JS و خطای `setup-android` در CI.
 
 ## تغییرات نسخه ۶.۱۳.۰

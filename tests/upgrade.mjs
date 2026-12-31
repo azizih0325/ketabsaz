@@ -2187,7 +2187,7 @@ console.log('\n— ۶.۱۳.۰: امنیت، قفل واقعی سرفصل، ما�
   ok(fs.existsSync(path.join(repoRoot, 'README.md')) && fs.existsSync(path.join(repoRoot, 'SECURITY.md')), 'README و SECURITY در ریشه‌اند');
   ok(!fs.existsSync(path.join(repoRoot, 'tmp', 'build-guide.md')), 'راهنمای بیلد از tmp/ به README منتقل شد');
   const buildSh = fs.readFileSync(path.join(repoRoot, 'apk-build', 'build.sh'), 'utf8');
-  ok(!buildSh.includes('Hamid@Book') && buildSh.includes('--version-code 47'), 'build.sh: بدون گذرواژه هاردکد و versionCode ۴۷');
+  ok(!buildSh.includes('Hamid@Book') && buildSh.includes('--version-code 49'), 'build.sh: بدون گذرواژه هاردکد و versionCode ۴۹');
   // مسیرها در سورس تست‌ها نسبی‌اند (دیگر مسیر مطلق ماشین سازنده نیست)
   const selfSrc = fs.readFileSync(path.join(__testDir, 'upgrade.mjs'), 'utf8');
   ok(!selfSrc.includes('/home/' + 'user/'), 'تست‌ها مسیر نسبی دارند');

@@ -10,7 +10,7 @@ android {
         applicationId 'ir.hamidazizi.ketabsaz'
         minSdk 23
         targetSdk 35
-        versionCode 47
+        versionCode 49
         versionName '6.13.1'
     }
 

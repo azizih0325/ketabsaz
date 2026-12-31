@@ -13,7 +13,7 @@ rm -rf $PR/extracted && mkdir -p $PR/extracted
 $AAPT2 link -o $PR/base.apk \
   --manifest AndroidManifest.xml -I "$SDK/android.jar" -A assets \
   --java $PR/gen --min-sdk-version 23 --target-sdk-version 35 \
-  --version-code 47 --version-name "$VER" --proto-format \
+  --version-code 49 --version-name "$VER" --proto-format \
   $OUT/compiled/res.zip
 
 echo "» ۲/۴ ساخت ماژول base"
