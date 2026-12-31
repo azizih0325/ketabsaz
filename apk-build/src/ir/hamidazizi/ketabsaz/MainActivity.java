@@ -18,6 +18,8 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
@@ -68,6 +70,14 @@ public class MainActivity extends Activity {
         });
 
         setupWeb();
+        /* برگشت پیش‌بینی‌شده (اندروید ۱۳ به بالا): در targetSdk 36 رویداد قدیمی KEYCODE_BACK و onBackPressed دیگر صدا زده نمی‌شوند */
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                    new OnBackInvokedCallback() {
+                        @Override public void onBackInvoked() { handleBack(); }
+                    });
+        }
         askPermissions();
         web.loadUrl("file:///android_asset/www/index.html");
     }
@@ -215,18 +225,25 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean onKeyDown(int code, KeyEvent e) {
+        /* مسیر قدیمی برای اندروید کمتر از ۱۳؛ در ۱۳ به بالا OnBackInvokedCallback جای آن را می‌گیرد */
         if (code == KeyEvent.KEYCODE_BACK) {
-            // ابتدا به لایه ی وب اطلاع بده
-            web.evaluateJavascript(
-                "(function(){try{if(document.querySelector('.mask')){document.querySelectorAll('.mask').forEach(function(m){m.remove()});return 'handled'}"
-              + "if(document.getElementById('drawer').classList.contains('open')){app.drawer(false);return 'handled'}"
-              + "if(app && app.tab && app.tab()!==0){app.go(0);return 'handled'}}catch(x){}return 'exit'})()",
-                value -> {
-                    if (value != null && value.contains("exit")) confirmExit();
-                });
+            handleBack();
             return true;
         }
         return super.onKeyDown(code, e);
+    }
+
+    /** منطق مشترک دکمه ی برگشت: ابتدا لایه‌های وب، سپس تب‌ها، و در پایان تأیید دوضرب برای خروج */
+    private void handleBack() {
+        if (web == null) { confirmExit(); return; }
+        // ابتدا به لایه ی وب اطلاع بده
+        web.evaluateJavascript(
+            "(function(){try{if(document.querySelector('.mask')){document.querySelectorAll('.mask').forEach(function(m){m.remove()});return 'handled'}"
+          + "if(document.getElementById('drawer').classList.contains('open')){app.drawer(false);return 'handled'}"
+          + "if(app && app.tab && app.tab()!==0){app.go(0);return 'handled'}}catch(x){}return 'exit'})()",
+            value -> {
+                if (value != null && value.contains("exit")) confirmExit();
+            });
     }
 
     private void confirmExit() {
@@ -454,7 +471,7 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String version() { return "6.14.0"; /* یکسان با APP_VER در app.js */ }
+        public String version() { return "6.15.0"; /* یکسان با APP_VER در app.js */ }
 
         @JavascriptInterface
         public void exitApp() { runOnUiThread(MainActivity.this::finish); }

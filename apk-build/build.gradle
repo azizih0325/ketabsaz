@@ -4,14 +4,14 @@ plugins {
 
 android {
     namespace 'ir.hamidazizi.ketabsaz'
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
         applicationId 'ir.hamidazizi.ketabsaz'
         minSdk 23
-        targetSdk 35
-        versionCode 50
-        versionName '6.14.0'
+        targetSdk 36
+        versionCode 51
+        versionName '6.15.0'
     }
 
     // کلید انتشار فقط از متغیرهای محیطی خوانده می‌شود؛ هیچ گذرواژه‌ای در سورس نیست.

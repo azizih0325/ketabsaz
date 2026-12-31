@@ -2,7 +2,7 @@
 var app = (function () {
   var KEY = 'bookmaker.projects', CUR = 'bookmaker.current';
   var P = null, curTab = 0, selChapter = null, uid = 1;
-  var APP_VER = '6.14.0';
+  var APP_VER = '6.15.0';
 
   /* پشتیبانی WebView قدیمی (اندروید ۶): NodeList.forEach برای همه ی کد ها */
   if (window.NodeList && !NodeList.prototype.forEach) NodeList.prototype.forEach = Array.prototype.forEach;

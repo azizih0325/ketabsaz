@@ -1,4 +1,4 @@
-# کتاب ساز اندروید — نسخه ۶.۱۴.۰
+# کتاب ساز اندروید — نسخه ۶.۱۵.۰
 
 سازنده کتاب الکترونیکی فارسی، کاملاً آفلاین و موبایل‌محور: روی خود گوشی کتاب می‌سازد و خروجی‌های APK نصب‌شدنی اندروید، EPUB 3، DOCX، متن/Markdown، HTML، CHM (پروژه)، و بسته‌های iOS/Windows/PWA می‌دهد. سازنده: حمید عزیزی (گروه آموزشی لرن نیکو).
 
@@ -36,7 +36,7 @@ tests/                     تست‌های خودکار
 
 - JDK 17 (برای Gradle) — بیلد دستی fallback با JDK 11 هم کار می‌کند.
 - Android SDK شامل platform 35 و build-tools 35 (شامل `aapt2`، `d8`، `zipalign`، `apksigner`، `android.jar`).
-- Gradle 8.9 برای بیلد اصلی (در CI خودکار نصب می‌شود؛ برای اولین توسعه محلی کافی است یک بار `gradle wrapper --gradle-version 8.9 --distribution-type bin` اجرا شود تا `gradlew` ساخته شود).
+- Gradle 8.11.1 برای بیلد اصلی (در CI خودکار نصب می‌شود؛ برای اولین توسعه محلی کافی است یک بار `gradle wrapper --gradle-version 8.11.1 --distribution-type bin` اجرا شود تا `gradlew` ساخته شود).
 - bundletool فقط برای مسیر دستی AAB (`build-aab.sh`).
 
 ## کلیدها و Secrets (بیلد گیت‌هاب)
@@ -51,7 +51,7 @@ tests/                     تست‌های خودکار
 | `RELEASE_KEY_ALIAS` | اختیاری؛ پیش‌فرض `bookmaker` |
 | `BOOK_TEMPLATE_BUNDLE_BASE64` | Base64 باندل JSON کلید قالب کتاب (`key/cert/issuer/serial` + `p12_b64`) — همان اسکریپت بالا می‌سازد |
 
-CI **همیشه بیلد Release** می‌سازد و APK امضاشده با نام `ketabsaz-6.14.0-release-apk` آپلود می‌کند؛ بیلد Debug در CI ساخته نمی‌شود. اگر Secret کلید انتشار تنظیم نشده باشد، جاب اندروید عمداً با خطای واضح متوقف می‌شود. (اگر Secret کلید قالب کتاب تنظیم نشده باشد، ریلیز ساخته می‌شود ولی قابلیت ساخت APK کتاب داخل برنامه غیرفعال است.)
+CI **همیشه بیلد Release** می‌سازد و APK امضاشده با نام `ketabsaz-6.15.0-release-apk` آپلود می‌کند؛ بیلد Debug در CI ساخته نمی‌شود. اگر Secret کلید انتشار تنظیم نشده باشد، جاب اندروید عمداً با خطای واضح متوقف می‌شود. (اگر Secret کلید قالب کتاب تنظیم نشده باشد، ریلیز ساخته می‌شود ولی قابلیت ساخت APK کتاب داخل برنامه غیرفعال است.)
 
 ## ساخت با Gradle (مسیر اصلی)
 
@@ -77,9 +77,9 @@ gradle :apk-build:assembleRelease   # یا :apk-build:bundleRelease برای AAB
 1. محتوای `android-app/www/` را در `apk-build/assets/www/` کپی کنید (مهم!).
 2. `cd apk-build && bash build.sh` — ابزارها از پوشه `$SDK` خوانده می‌شوند (پیش‌فرض: `$HOME/.cache/sdk/sdk/android-13`؛ با `SDK=/path` تغییر دهید). JDK 17+ ترجیح داده می‌شود (`JAVA_HOME`).
 3. امضای انتشار: اگر فایل کلید انتشار باشد، گذرواژه باید در env باشد: `RELEASE_KS=/path/key.jks RELEASE_PASS=... bash build.sh`؛ وگرنه یک کلید محلی موقت روی همان ماشین ساخته می‌شود (فایل `keystore.jks` دیگر در ریپو نیست).
-4. ساخت AAB دستی: `bash build-aab.sh 6.14.0` (بعد از build.sh و با `KSPASS=...`).
+4. ساخت AAB دستی: `bash build-aab.sh 6.15.0` (بعد از build.sh و با `KSPASS=...`).
 
-مشخصات فعلی: minSdk=23 (اندروید ۶+)، targetSdk=35، versionCode=50، versionName=6.14.0.
+مشخصات فعلی: minSdk=23 (اندروید ۶+)، targetSdk=36، versionCode=51، versionName=6.15.0.
 `assets/template/base.apk` در ریپو است، اما `key.p12` و فیلدهای کلید `template.js` فقط موقع بیلد تزریق می‌شوند (بخش Secrets بالا).
 
 ## اجرای تست‌ها (روی هر ماشین، با مسیر نسبی)
@@ -111,6 +111,10 @@ CI گیت‌هاب (`.github/workflows/ci.yml`) هر سه گروه تست JS/ج�
 ## امنیت
 
 نکات امنیتی، ریسک کلید مشترک امضای کتاب‌های خروجی و روش نگهداری کلیدها در [SECURITY.md](SECURITY.md) آمده است. خلاصه: قفل سرفصل دو نوع است — «قفل نمایشی» (رمز داخل فایل کتاب است) و «رمزنگاری واقعی AES-GCM» (متن و رمز در فایل نیست و فقط در خروجی کتاب باز می‌شود).
+
+## تغییرات نسخه ۶.۱۵.۰
+
+- مهاجرت به Android SDK 36: ‏`compileSdk` و `targetSdk` برابر ۳۶، ارتقای AGP به 8.11.1 و Gradle به 8.11.1؛ دکمه برگشت اندروید به `OnBackInvokedCallback` مهاجرت کرد چون در targetSdk 36 رویداد قدیمی برگشت (`KEYCODE_BACK`) دیگر فراخوانی نمی‌شود.
 
 ## تغییرات نسخه ۶.۱۴.۰
 

@@ -62,7 +62,7 @@ console.log('\n— رگرسیون: بارگذاری و ساختار —');
   ok(typeof w.app.toast === 'function' && typeof w.eval === 'function', 'سیستم پیام داخلی موجود است (بدون alert بومی)');
   ok(!!d.querySelector('#lock'), 'لایه ی قفل وجود دارد');
   ok(!d.querySelector('#lock').classList.contains('on'), 'قفل به صورت پیش فرض خاموش است');
-  ok(d.getElementById('dver').textContent.includes('۶.۱۴.۰'), 'نسخه ی ۶.۱۴.۰ در منوی کناری');
+  ok(d.getElementById('dver').textContent.includes('۶.۱۵.۰'), 'نسخه ی ۶.۱۵.۰ در منوی کناری');
 }
 
 console.log('\n— تاریخ شمسی —');
@@ -277,7 +277,7 @@ console.log('\n— رگرسیون: خروجی ها، پیش نمایش، درب�
   w.app.fabPreview();
   ok(!!d.querySelector('#fabpv'), 'پیش نمایش زنده کار می کند');
   w.app.go('about');
-  ok(d.body.textContent.includes('نسخه 6.14.0'), 'صفحه ی درباره (از منوی کشو) نسخه ی ۶.۱۴.۰ را نشان می دهد');
+  ok(d.body.textContent.includes('نسخه 6.15.0'), 'صفحه ی درباره (از منوی کشو) نسخه ی ۶.۱۵.۰ را نشان می دهد');
 }
 
 
@@ -1818,7 +1818,7 @@ console.log('\n— ۶.۱۰.۰: پاکسازی داده ها و کد های یت�
   // آیکون ها و api یتیم
   ok(!src.includes('chart:') && !src.includes('shield:'), 'آیکون های یتیم chart/shield پاک شدند');
   ok(!src.includes('native: function'), 'api.native یتیم پاک شد');
-  ok(src.includes("var APP_VER = '6.14.0'"), 'نسخه ۶.۱۴.۰');
+  ok(src.includes("var APP_VER = '6.15.0'"), 'نسخه ۶.۱۵.۰');
   // کلیدهای استفاده‌شده هنوز سالم‌اند (رگرسیون پاکسازی)
   const { w, d } = boot();
   w.app.go('settings');
@@ -2126,10 +2126,10 @@ console.log('\n— ۶.۱۳.۰: امنیت، قفل واقعی سرفصل، ما�
   const repoRoot = path.join(__testDir, '..');
   // یکسان‌سازی نسخه و targetSdk
   const javaMain = fs.readFileSync(dir + '../../apk-build/src/ir/hamidazizi/ketabsaz/MainActivity.java', 'utf8');
-  ok(javaMain.includes('return "6.14.0"'), 'Bridge.version() جاوا = ۶.۱۴.۰ (یکسان با APP_VER)');
+  ok(javaMain.includes('return "6.15.0"'), 'Bridge.version() جاوا = ۶.۱۵.۰ (یکسان با APP_VER)');
   const sw = fs.readFileSync(dir + 'sw.js', 'utf8');
-  ok(sw.includes('bookmaker-v6.14.0') && sw.includes('persian.js') && sw.includes('sanitize.js') && sw.includes('template.js'), 'کش Service Worker نسخه ۶.۱۴.۰ و فهرست دارایی‌ها کامل است');
-  ok(/targetSdkVersion="35"/.test(man) && /minSdkVersion="23"/.test(man), 'مانیفست: targetSdk ۳۵ و minSdk ۲۳');
+  ok(sw.includes('bookmaker-v6.15.0') && sw.includes('persian.js') && sw.includes('sanitize.js') && sw.includes('template.js'), 'کش Service Worker نسخه ۶.۱۵.۰ و فهرست دارایی‌ها کامل است');
+  ok(/targetSdkVersion="36"/.test(man) && /minSdkVersion="23"/.test(man), 'مانیفست: targetSdk ۳۶ و minSdk ۲۳');
   ok(man.includes('allowBackup="false"') && man.includes('usesCleartextTraffic="false"'), 'مانیفست: بدون بک‌آپ و بدون cleartext');
   // sandbox پیش‌نمایش‌ها
   ok((srcApp.match(/sandbox="allow-scripts allow-modals"/g) || []).length >= 2, 'هر دو iframe پیش‌نمایش sandbox دارند');
@@ -2250,12 +2250,19 @@ console.log('\n— ۶.۱۳.۰: امنیت، قفل واقعی سرفصل، ما�
   // Gradle و CI و مستندات
   ok(fs.existsSync(path.join(repoRoot, 'apk-build', 'build.gradle')) && fs.existsSync(path.join(repoRoot, 'settings.gradle')), 'پروژه Gradle وجود دارد');
   const gradle = fs.readFileSync(path.join(repoRoot, 'apk-build', 'build.gradle'), 'utf8');
-  ok(gradle.includes('compileSdk 35') && gradle.includes('targetSdk 35') && gradle.includes('VERSION_17') && gradle.includes("versionName '6.14.0'"), 'Gradle: SDK 35 + جاوا ۱۷ + نسخه ۶.۱۴.۰');
+  ok(gradle.includes('compileSdk 36') && gradle.includes('targetSdk 36') && gradle.includes('VERSION_17') && gradle.includes("versionName '6.15.0'") && gradle.includes('versionCode 51'), 'Gradle: SDK 36 + جاوا ۱۷ + نسخه ۶.۱۵.۰ (کد ۵۱)');
+  // مهاجرت SDK 36: دکمه برگشت، مانیفست و CI
+  const mainActMig = fs.readFileSync(path.join(repoRoot, 'apk-build/src/ir/hamidazizi/ketabsaz/MainActivity.java'), 'utf8');
+  ok(mainActMig.includes('OnBackInvokedCallback') && mainActMig.includes('registerOnBackInvokedCallback') && mainActMig.includes('private void handleBack()'), 'MainActivity: برگشت با OnBackInvokedCallback و handleBack مشترک');
+  const manifestMig = fs.readFileSync(path.join(repoRoot, 'apk-build/AndroidManifest.xml'), 'utf8');
+  ok(manifestMig.includes('targetSdkVersion="36"') && manifestMig.includes('enableOnBackInvokedCallback="true"'), 'AndroidManifest: targetSdk ۳۶ + برگشت پیش‌بینی‌شده');
+  const ciMig = fs.readFileSync(path.join(repoRoot, '.github/workflows/ci.yml'), 'utf8');
+  ok(ciMig.includes('platforms;android-36') && ciMig.includes('build-tools;36.0.0') && ciMig.includes("gradle-version: '8.11.1'") && ciMig.includes('ketabsaz-6.15.0-release-apk'), 'CI: پلتفرم ۳۶ + بیلدتولز ۳۶ + Gradle 8.11.1');
   ok(fs.existsSync(path.join(repoRoot, '.github', 'workflows', 'ci.yml')), 'CI گیت‌هاب وجود دارد');
   ok(fs.existsSync(path.join(repoRoot, 'README.md')) && fs.existsSync(path.join(repoRoot, 'SECURITY.md')), 'README و SECURITY در ریشه‌اند');
   ok(!fs.existsSync(path.join(repoRoot, 'tmp', 'build-guide.md')), 'راهنمای بیلد از tmp/ به README منتقل شد');
   const buildSh = fs.readFileSync(path.join(repoRoot, 'apk-build', 'build.sh'), 'utf8');
-  ok(!buildSh.includes('Hamid@Book') && buildSh.includes('--version-code 50'), 'build.sh: بدون گذرواژه هاردکد و versionCode ۵۰');
+  ok(!buildSh.includes('Hamid@Book') && buildSh.includes('--version-code 51'), 'build.sh: بدون گذرواژه هاردکد و versionCode ۵۱');
   // مسیرها در سورس تست‌ها نسبی‌اند (دیگر مسیر مطلق ماشین سازنده نیست)
   const selfSrc = fs.readFileSync(path.join(__testDir, 'upgrade.mjs'), 'utf8');
   ok(!selfSrc.includes('/home/' + 'user/'), 'تست‌ها مسیر نسبی دارند');
