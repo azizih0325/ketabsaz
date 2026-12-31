@@ -29,7 +29,7 @@ $AAPT2 link -o $OUT/base.apk \
   -I "$ANDROID_JAR" \
   -A assets \
   --java $OUT/gen \
-  --min-sdk-version 23 --target-sdk-version 35 \
+  --min-sdk-version 23 --target-sdk-version 36 \
   --version-code 51 --version-name 6.15.0 \
   --auto-add-overlay \
   $OUT/compiled/res.zip

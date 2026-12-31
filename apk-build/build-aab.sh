@@ -12,7 +12,7 @@ echo "» ۱/۴ لینک منابع با proto-format"
 rm -rf $PR/extracted && mkdir -p $PR/extracted
 $AAPT2 link -o $PR/base.apk \
   --manifest AndroidManifest.xml -I "$SDK/android.jar" -A assets \
-  --java $PR/gen --min-sdk-version 23 --target-sdk-version 35 \
+  --java $PR/gen --min-sdk-version 23 --target-sdk-version 36 \
   --version-code 51 --version-name "$VER" --proto-format \
   $OUT/compiled/res.zip
 
