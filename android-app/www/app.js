@@ -1623,7 +1623,7 @@ var app = (function () {
     var plain = inner.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
     var hasImg = inner.indexOf('<img') > -1;
     if (!plain && !hasImg) return null;
-    if (/<w:numPr[\s\S]*?<\/w:numPr>/.test(pXml)) return { li: inner };
+    if (/<w:numPr[\s/>]/.test(pXml)) return { li: inner }; /* با تگ پایانی یا خودبسته <w:numPr/> */
     if (!plain && hasImg) return { html: '<figure class="bk-item">' + inner + '</figure>' };
     var tag = 'p';
     if (stKey === 'Title') tag = 'h2';

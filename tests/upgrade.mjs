@@ -651,7 +651,7 @@ console.log('\n— ۶.۵.۰ (۳): حذف قابلیت های منو —');
   ok(![...d.querySelectorAll('.mi')].some(b => b.textContent.includes('فونت های کتاب')), 'دکمه ی «فونت های کتاب» از منو حذف شد');
   ok([...d.querySelectorAll('.mi')].some(b => b.textContent.trim() === 'پوسته'), 'گزینه ی «پوسته» در منو');
   ok([...d.querySelectorAll('.mi')].some(b => b.textContent.trim() === 'ذخیره'), 'گزینه ی «ذخیره» در منو');
-  ok([...d.querySelectorAll('.mi')].length === 9, 'منوی همبرگری = ۹ گزینه (گزارش خطا حذف شد)');
+  ok([...d.querySelectorAll('.mi')].length === 10, 'منوی همبرگری = ۱۰ گزینه (شروع سریع اضافه شد)');
   ok([...d.querySelectorAll('.mi')].some(b => b.textContent.includes('طراحی جلد')), 'طراحی جلد سر جایش است');
 }
 
