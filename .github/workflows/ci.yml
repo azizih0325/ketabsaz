@@ -113,6 +113,6 @@ jobs:
       - name: آپلود APK انتشار
         uses: actions/upload-artifact@v4
         with:
-          name: ketabsaz-6.13.0-release-apk
+          name: ketabsaz-6.13.1-release-apk
           path: apk-build/build/outputs/apk/release/*.apk
           if-no-files-found: error

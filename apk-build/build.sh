@@ -30,7 +30,7 @@ $AAPT2 link -o $OUT/base.apk \
   -A assets \
   --java $OUT/gen \
   --min-sdk-version 23 --target-sdk-version 35 \
-  --version-code 46 --version-name 6.13.0 \
+  --version-code 47 --version-name 6.13.1 \
   --auto-add-overlay \
   $OUT/compiled/res.zip
 

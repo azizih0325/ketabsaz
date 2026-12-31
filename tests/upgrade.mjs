@@ -62,7 +62,7 @@ console.log('\n— رگرسیون: بارگذاری و ساختار —');
   ok(typeof w.app.toast === 'function' && typeof w.eval === 'function', 'سیستم پیام داخلی موجود است (بدون alert بومی)');
   ok(!!d.querySelector('#lock'), 'لایه ی قفل وجود دارد');
   ok(!d.querySelector('#lock').classList.contains('on'), 'قفل به صورت پیش فرض خاموش است');
-  ok(d.getElementById('dver').textContent.includes('۶.۱۳.۰'), 'نسخه ی ۶.۱۳.۰ در منوی کناری');
+  ok(d.getElementById('dver').textContent.includes('۶.۱۳.۱'), 'نسخه ی ۶.۱۳.۱ در منوی کناری');
 }
 
 console.log('\n— تاریخ شمسی —');
@@ -277,7 +277,7 @@ console.log('\n— رگرسیون: خروجی ها، پیش نمایش، درب�
   w.app.fabPreview();
   ok(!!d.querySelector('#fabpv'), 'پیش نمایش زنده کار می کند');
   w.app.go('about');
-  ok(d.body.textContent.includes('نسخه 6.13.0'), 'صفحه ی درباره (از منوی کشو) نسخه ی ۶.۱۳.۰ را نشان می دهد');
+  ok(d.body.textContent.includes('نسخه 6.13.1'), 'صفحه ی درباره (از منوی کشو) نسخه ی ۶.۱۳.۱ را نشان می دهد');
 }
 
 
@@ -1818,7 +1818,7 @@ console.log('\n— ۶.۱۰.۰: پاکسازی داده ها و کد های یت�
   // آیکون ها و api یتیم
   ok(!src.includes('chart:') && !src.includes('shield:'), 'آیکون های یتیم chart/shield پاک شدند');
   ok(!src.includes('native: function'), 'api.native یتیم پاک شد');
-  ok(src.includes("var APP_VER = '6.13.0'"), 'نسخه ۶.۱۳.۰');
+  ok(src.includes("var APP_VER = '6.13.1'"), 'نسخه ۶.۱۳.۱');
   // کلیدهای استفاده‌شده هنوز سالم‌اند (رگرسیون پاکسازی)
   const { w, d } = boot();
   w.app.go('settings');
@@ -2126,9 +2126,9 @@ console.log('\n— ۶.۱۳.۰: امنیت، قفل واقعی سرفصل، ما�
   const repoRoot = path.join(__testDir, '..');
   // یکسان‌سازی نسخه و targetSdk
   const javaMain = fs.readFileSync(dir + '../../apk-build/src/ir/hamidazizi/ketabsaz/MainActivity.java', 'utf8');
-  ok(javaMain.includes('return "6.13.0"'), 'Bridge.version() جاوا = ۶.۱۳.۰ (یکسان با APP_VER)');
+  ok(javaMain.includes('return "6.13.1"'), 'Bridge.version() جاوا = ۶.۱۳.۱ (یکسان با APP_VER)');
   const sw = fs.readFileSync(dir + 'sw.js', 'utf8');
-  ok(sw.includes('bookmaker-v6.13.0') && sw.includes('persian.js') && sw.includes('sanitize.js') && sw.includes('template.js'), 'کش Service Worker نسخه ۶.۱۳.۰ و فهرست دارایی‌ها کامل است');
+  ok(sw.includes('bookmaker-v6.13.1') && sw.includes('persian.js') && sw.includes('sanitize.js') && sw.includes('template.js'), 'کش Service Worker نسخه ۶.۱۳.۱ و فهرست دارایی‌ها کامل است');
   ok(/targetSdkVersion="35"/.test(man) && /minSdkVersion="23"/.test(man), 'مانیفست: targetSdk ۳۵ و minSdk ۲۳');
   ok(man.includes('allowBackup="false"') && man.includes('usesCleartextTraffic="false"'), 'مانیفست: بدون بک‌آپ و بدون cleartext');
   // sandbox پیش‌نمایش‌ها
@@ -2182,12 +2182,12 @@ console.log('\n— ۶.۱۳.۰: امنیت، قفل واقعی سرفصل، ما�
   // Gradle و CI و مستندات
   ok(fs.existsSync(path.join(repoRoot, 'apk-build', 'build.gradle')) && fs.existsSync(path.join(repoRoot, 'settings.gradle')), 'پروژه Gradle وجود دارد');
   const gradle = fs.readFileSync(path.join(repoRoot, 'apk-build', 'build.gradle'), 'utf8');
-  ok(gradle.includes('compileSdk 35') && gradle.includes('targetSdk 35') && gradle.includes('VERSION_17') && gradle.includes("versionName '6.13.0'"), 'Gradle: SDK 35 + جاوا ۱۷ + نسخه ۶.۱۳.۰');
+  ok(gradle.includes('compileSdk 35') && gradle.includes('targetSdk 35') && gradle.includes('VERSION_17') && gradle.includes("versionName '6.13.1'"), 'Gradle: SDK 35 + جاوا ۱۷ + نسخه ۶.۱۳.۰');
   ok(fs.existsSync(path.join(repoRoot, '.github', 'workflows', 'ci.yml')), 'CI گیت‌هاب وجود دارد');
   ok(fs.existsSync(path.join(repoRoot, 'README.md')) && fs.existsSync(path.join(repoRoot, 'SECURITY.md')), 'README و SECURITY در ریشه‌اند');
   ok(!fs.existsSync(path.join(repoRoot, 'tmp', 'build-guide.md')), 'راهنمای بیلد از tmp/ به README منتقل شد');
   const buildSh = fs.readFileSync(path.join(repoRoot, 'apk-build', 'build.sh'), 'utf8');
-  ok(!buildSh.includes('Hamid@Book') && buildSh.includes('--version-code 46'), 'build.sh: بدون گذرواژه هاردکد و versionCode ۴۶');
+  ok(!buildSh.includes('Hamid@Book') && buildSh.includes('--version-code 47'), 'build.sh: بدون گذرواژه هاردکد و versionCode ۴۷');
   // مسیرها در سورس تست‌ها نسبی‌اند (دیگر مسیر مطلق ماشین سازنده نیست)
   const selfSrc = fs.readFileSync(path.join(__testDir, 'upgrade.mjs'), 'utf8');
   ok(!selfSrc.includes('/home/' + 'user/'), 'تست‌ها مسیر نسبی دارند');
